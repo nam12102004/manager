@@ -44,3 +44,8 @@ backup/local_backups/*.sql
 backup/local_backups/*.dump
 backup/local_backups/last_backup_status.json
 !backup/local_backups/.gitkeep
+
+## Python cache
+__pycache__/
+*.pyc
+

@@ -7,8 +7,6 @@ import {
   Sliders,
   History,
   AlertTriangle,
-  Search,
-  Filter,
   RefreshCw,
   Building,
   CheckCircle2,
@@ -22,7 +20,6 @@ import {
   ChevronRight,
   ChevronLeft,
   Menu,
-  Info,
   Coins,
   DollarSign,
   X,
@@ -31,18 +28,19 @@ import {
   ReceiptText,
   Truck,
 } from 'lucide-react';
-import { formatVND, formatNumber, formatDate, getCurrentMonthStr, getCurrentDateStr } from '../utils/formatters';
+import { formatVND, formatNumber, getCurrentMonthStr, getCurrentDateStr } from '../utils/formatters';
 import { STOCK_ADJUST_REASONS } from '../utils/constants';
 import { useNotification } from '../context/NotificationContext';
 import SearchBar from '../components/common/SearchBar';
 import StatCard from '../components/common/StatCard';
-import TimeFilter from '../components/common/TimeFilter';
-import Modal from '../components/common/Modal';
-import Drawer from '../components/common/Drawer';
 import EmptyState from '../components/common/EmptyState';
 import SearchableSelect from '../components/common/SearchableSelect';
 import SortDropdown from '../components/common/SortDropdown';
-import ConfirmModal from '../components/common/ConfirmModal';
+import SubUnitsModal from '../components/products/SubUnitsModal';
+import StockAdjustModal from '../components/products/StockAdjustModal';
+import WarehouseModals from '../components/products/WarehouseModals';
+import ProductFormModal from '../components/products/ProductFormModal';
+import StockHistoryDrawer from '../components/products/StockHistoryDrawer';
 import Pagination from '../components/common/Pagination';
 import WarehouseSalesTab from '../components/warehouse/WarehouseSalesTab';
 import EntityTransactionLedger from '../components/common/EntityTransactionLedger';
@@ -50,7 +48,6 @@ import WarehouseMetricCheckboxes, { loadSavedMetrics, getMetricTimeParams } from
 import { productService, warehouseService } from '../services';
 import useDragScroll from '../hooks/useDragScroll';
 import TableScrollContainer from '../components/common/TableScrollContainer';
-import SubUnitsEditor from '../components/common/SubUnitsEditor';
 import {
   getProductUnits,
   getBaseUnit,
@@ -784,22 +781,6 @@ export default function Products({ initialWarehouse = 'overview', onWarehouseCha
     } finally {
       setSubmitting(false);
     }
-  };
-
-  // Compute Warehouse Stats for Overview Cards (computed on filteredProducts)
-  const getWarehouseStats = (whId) => {
-    let count = 0;
-    let totalStock = 0;
-    let totalVal = 0;
-
-    filteredProducts.forEach((p) => {
-      const s = getProductStockForWarehouse(p, whId);
-      if (s > 0) count++;
-      totalStock += s;
-      totalVal += s * Number(p.unitCost || 0);
-    });
-
-    return { count, totalStock, totalVal };
   };
 
   return (
@@ -2036,816 +2017,109 @@ export default function Products({ initialWarehouse = 'overview', onWarehouseCha
         </>
       )}
 
-      {/* Modal Thêm Mới Sản Phẩm */}
-      <Modal
+      <ProductFormModal
         isOpen={isCreateOpen}
         onClose={() => setIsCreateOpen(false)}
+        mode="create"
         title={!isOverview && currentWarehouseObj ? `Thêm Mới Sản Phẩm Vào ${currentWarehouseObj.name}` : 'Thêm Mới Sản Phẩm & Khởi Tạo Kho'}
-        size="lg"
-        footer={
-          <>
-            <button className="btn btn-outline" onClick={() => setIsCreateOpen(false)} disabled={submitting}>
-              Hủy
-            </button>
-            <button className="btn btn-primary" onClick={handleCreateSubmit} disabled={submitting}>
-              {submitting ? 'Đang lưu...' : 'Thêm sản phẩm'}
-            </button>
-          </>
-        }
-      >
-        <form onSubmit={handleCreateSubmit}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem' }}>
-            <div className="form-group">
-              <label className="form-label">
-                Mã SKU
-              </label>
-              <input
-                type="text"
-                className="form-input mono"
-                placeholder="VD: SP001"
-                value={formData.sku}
-                onChange={(e) => setFormData({ ...formData, sku: e.target.value })}
-              />
-            </div>
+        submitLabel="Thêm sản phẩm"
+        formData={formData}
+        setFormData={setFormData}
+        suppliers={suppliers}
+        productUnits={productUnits}
+        setProductUnits={setProductUnits}
+        submitting={submitting}
+        onSubmit={handleCreateSubmit}
+        requireSku={false}
+        showInitialStockSection={true}
+        isOverview={isOverview}
+        currentWarehouseObj={currentWarehouseObj}
+        warehouses={warehouses}
+      />
 
-            <div className="form-group" style={{ gridColumn: 'span 2' }}>
-              <label className="form-label">
-                Tên Sản Phẩm <span className="req">*</span>
-              </label>
-              <input
-                type="text"
-                className="form-input"
-                placeholder="VD: Nước giặt cao cấp 3.8kg"
-                value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                required
-              />
-            </div>
-
-            <div className="form-group">
-              <label className="form-label">Danh mục</label>
-              <input
-                type="text"
-                className="form-input"
-                placeholder="VD: Hóa mỹ phẩm"
-                value={formData.category}
-                onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-              />
-            </div>
-
-            <div className="form-group">
-              <label className="form-label">Đơn vị tính</label>
-              <input
-                type="text"
-                className="form-input"
-                placeholder="VD: Chai, Can, Hộp..."
-                value={formData.uom}
-                onChange={(e) => setFormData({ ...formData, uom: e.target.value })}
-              />
-            </div>
-
-            <div className="form-group">
-              <label className="form-label">Mã vạch</label>
-              <input
-                type="text"
-                className="form-input mono"
-                placeholder="VD: 893500123456"
-                value={formData.barcode}
-                onChange={(e) => setFormData({ ...formData, barcode: e.target.value })}
-              />
-            </div>
-
-            <div className="form-group">
-              <label className="form-label">Nhà Cung Cấp Mặc Định</label>
-              <SearchableSelect
-                options={suppliers.map((s) => ({
-                  id: s.id,
-                  value: s.id,
-                  label: s.name,
-                  code: s.code,
-                  phone: s.phone || '',
-                  subLabel: s.phone ? `SĐT: ${s.phone}` : '',
-                }))}
-                value={formData.supplierId}
-                onChange={(val) => setFormData({ ...formData, supplierId: val })}
-                placeholder="-- Chọn nhà cung cấp --"
-                searchPlaceholder="Tìm theo tên, mã NCC, SĐT..."
-                searchFields={['label', 'code', 'phone']}
-              />
-            </div>
-          </div>
-
-          <div style={{ height: '1px', backgroundColor: 'var(--border-color)', margin: '1.25rem 0' }} />
-
-          <h4 style={{ fontSize: '0.9375rem', fontWeight: 700, marginBottom: '0.875rem' }}>
-            Thiết Lập Giá Bán
-          </h4>
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '1rem', marginBottom: '1.25rem' }}>
-            <div className="form-group">
-              <label className="form-label">Giá Vốn</label>
-              <input
-                type="number"
-                className="form-input mono"
-                min="0"
-                placeholder="0"
-                value={formData.unitCost ?? ''}
-                onChange={(e) => setFormData({ ...formData, unitCost: e.target.value })}
-              />
-            </div>
-
-            <div className="form-group">
-              <label className="form-label">Giá Bán Sỉ</label>
-              <input
-                type="number"
-                className="form-input mono"
-                min="0"
-                placeholder="0"
-                value={formData.wholesalePrice ?? ''}
-                onChange={(e) => setFormData({ ...formData, wholesalePrice: e.target.value })}
-              />
-            </div>
-
-            <div className="form-group">
-              <label className="form-label">Giá Bán Lẻ</label>
-              <input
-                type="number"
-                className="form-input mono"
-                min="0"
-                placeholder="0"
-                value={formData.retailPrice ?? ''}
-                onChange={(e) => setFormData({ ...formData, retailPrice: e.target.value })}
-              />
-            </div>
-          </div>
-
-          <h4 style={{ fontSize: '0.9375rem', fontWeight: 700, marginBottom: '0.875rem' }}>
-            {isOverview ? 'Tồn Kho Ban Đầu Cho Từng Kho' : `Tồn Kho Ban Đầu Tại ${currentWarehouseObj?.name}`}
-          </h4>
-
-          {!isOverview && currentWarehouseObj ? (
-            <div
-              style={{
-                background: 'var(--bg-tertiary)',
-                padding: '1rem',
-                borderRadius: 'var(--radius-md)',
-                marginBottom: '0.5rem',
-              }}
-            >
-              <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                <Info size={14} color="var(--primary)" />
-                <span>Bạn đang thêm sản phẩm vào <strong>{currentWarehouseObj.name}</strong>. Tồn kho ban đầu chỉ được nhập cho kho này, không nhập cho các kho khác.</span>
-              </div>
-
-              <div className="form-group">
-                <label className="form-label" style={{ fontWeight: 700 }}>
-                  Số Lượng Tồn Ban Đầu Tại {currentWarehouseObj.shortName || currentWarehouseObj.name}
-                </label>
-                <input
-                  type="number"
-                  className="form-input mono"
-                  min="0"
-                  placeholder="0"
-                  value={formData.warehouseStocks?.[currentWarehouseObj.id] ?? ''}
-                  onChange={(e) => {
-                    const val = e.target.value === '' ? '' : Number(e.target.value);
-                    setFormData({
-                      ...formData,
-                      warehouseStocks: {
-                        ...formData.warehouseStocks,
-                        [currentWarehouseObj.id]: val,
-                      },
-                    });
-                  }}
-                />
-              </div>
-            </div>
-          ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '1rem' }}>
-              {warehouses.map((wh) => (
-                <div key={wh.id} className="form-group">
-                  <label className="form-label">{wh.shortName || wh.name}</label>
-                  <input
-                    type="number"
-                    className="form-input mono"
-                    min="0"
-                    placeholder="0"
-                    value={formData.warehouseStocks?.[wh.id] ?? ''}
-                    onChange={(e) => {
-                      const val = e.target.value === '' ? '' : Number(e.target.value);
-                      setFormData({
-                        ...formData,
-                        warehouseStocks: {
-                          ...formData.warehouseStocks,
-                          [wh.id]: val,
-                        },
-                      });
-                    }}
-                  />
-                </div>
-              ))}
-            </div>
-          )}
-
-          <div style={{ height: '1px', backgroundColor: 'var(--border-color)', margin: '1.25rem 0' }} />
-
-          <SubUnitsEditor
-            baseUom={formData.uom}
-            onBaseUomChange={(newUom) => setFormData((prev) => ({ ...prev, uom: newUom }))}
-            units={productUnits}
-            onChange={setProductUnits}
-            disabled={submitting}
-          />
-        </form>
-      </Modal>
-
-      {/* Modal Chỉnh Sửa Sản Phẩm */}
-      <Modal
+      <ProductFormModal
         isOpen={isEditOpen}
         onClose={() => setIsEditOpen(false)}
+        mode="edit"
         title={`Chỉnh Sửa Thông Tin: ${selectedProduct?.name || ''}`}
-        size="lg"
-        footer={
-          <>
-            <button className="btn btn-outline" onClick={() => setIsEditOpen(false)} disabled={submitting}>
-              Hủy
-            </button>
-            <button className="btn btn-primary" onClick={handleEditSubmit} disabled={submitting}>
-              {submitting ? 'Đang lưu...' : 'Lưu thay đổi'}
-            </button>
-          </>
-        }
-      >
-        <form onSubmit={handleEditSubmit}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem' }}>
-            <div className="form-group">
-              <label className="form-label">
-                Mã SKU <span className="req">*</span>
-              </label>
-              <input
-                type="text"
-                className="form-input mono"
-                placeholder="VD: SP001"
-                value={formData.sku}
-                onChange={(e) => setFormData({ ...formData, sku: e.target.value })}
-                required
-              />
-            </div>
+        submitLabel="Lưu thay đổi"
+        formData={formData}
+        setFormData={setFormData}
+        suppliers={suppliers}
+        productUnits={productUnits}
+        setProductUnits={setProductUnits}
+        submitting={submitting}
+        onSubmit={handleEditSubmit}
+        requireSku={true}
+      />
 
-            <div className="form-group" style={{ gridColumn: 'span 2' }}>
-              <label className="form-label">
-                Tên Sản Phẩm <span className="req">*</span>
-              </label>
-              <input
-                type="text"
-                className="form-input"
-                value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                required
-              />
-            </div>
-
-            <div className="form-group">
-              <label className="form-label">Danh mục</label>
-              <input
-                type="text"
-                className="form-input"
-                value={formData.category}
-                onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-              />
-            </div>
-
-            <div className="form-group">
-              <label className="form-label">Đơn vị tính hiển thị chính</label>
-              <input
-                type="text"
-                className="form-input"
-                value={formData.uom}
-                onChange={(e) => setFormData({ ...formData, uom: e.target.value })}
-              />
-            </div>
-
-            <div className="form-group">
-              <label className="form-label">Mã vạch</label>
-              <input
-                type="text"
-                className="form-input mono"
-                value={formData.barcode}
-                onChange={(e) => setFormData({ ...formData, barcode: e.target.value })}
-              />
-            </div>
-
-            <div className="form-group">
-              <label className="form-label">Nhà Cung Cấp</label>
-              <SearchableSelect
-                options={suppliers.map((s) => ({
-                  id: s.id,
-                  value: s.id,
-                  label: s.name,
-                  code: s.code,
-                  phone: s.phone || '',
-                  subLabel: s.phone ? `SĐT: ${s.phone}` : '',
-                }))}
-                value={formData.supplierId}
-                onChange={(val) => setFormData({ ...formData, supplierId: val })}
-                placeholder="-- Không có / Chọn NCC --"
-                searchPlaceholder="Tìm theo tên, mã NCC, SĐT..."
-                searchFields={['label', 'code', 'phone']}
-              />
-            </div>
-          </div>
-
-          <div style={{ height: '1px', backgroundColor: 'var(--border-color)', margin: '1.25rem 0' }} />
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '1rem' }}>
-            <div className="form-group">
-              <label className="form-label">Giá Vốn (Theo ĐV bé nhất)</label>
-              <input
-                type="number"
-                className="form-input mono"
-                min="0"
-                placeholder="0"
-                value={formData.unitCost ?? ''}
-                onChange={(e) => setFormData({ ...formData, unitCost: e.target.value })}
-              />
-            </div>
-
-            <div className="form-group">
-              <label className="form-label">Giá Sỉ (Theo ĐV bé nhất)</label>
-              <input
-                type="number"
-                className="form-input mono"
-                min="0"
-                placeholder="0"
-                value={formData.wholesalePrice ?? ''}
-                onChange={(e) => setFormData({ ...formData, wholesalePrice: e.target.value })}
-              />
-            </div>
-
-            <div className="form-group">
-              <label className="form-label">Giá Lẻ (Theo ĐV bé nhất)</label>
-              <input
-                type="number"
-                className="form-input mono"
-                min="0"
-                placeholder="0"
-                value={formData.retailPrice ?? ''}
-                onChange={(e) => setFormData({ ...formData, retailPrice: e.target.value })}
-              />
-            </div>
-          </div>
-
-          <div style={{ height: '1px', backgroundColor: 'var(--border-color)', margin: '1.25rem 0' }} />
-
-          <SubUnitsEditor
-            baseUom={formData.uom}
-            onBaseUomChange={(newUom) => setFormData((prev) => ({ ...prev, uom: newUom }))}
-            units={productUnits}
-            onChange={setProductUnits}
-            disabled={submitting}
-          />
-        </form>
-      </Modal>
-
-      {/* Modal Quản Lý Đơn Vị Tính Quy Đổi */}
-      <Modal
+      <SubUnitsModal
         isOpen={isSubUnitOpen}
         onClose={() => setIsSubUnitOpen(false)}
-        title={`Đơn Vị Tính & Đơn Vị Hiển Thị Chính: ${selectedProduct?.name || ''}`}
-        size="lg"
-        footer={
-          <>
-            <button className="btn btn-outline" onClick={() => setIsSubUnitOpen(false)} disabled={submitting}>
-              Đóng
-            </button>
-            <button className="btn btn-primary" onClick={handleSaveSubUnits} disabled={submitting}>
-              {submitting ? 'Đang lưu...' : 'Lưu thay đổi'}
-            </button>
-          </>
-        }
-      >
-        <SubUnitsEditor
-          baseUom={formData.uom || selectedProduct?.uom}
-          onBaseUomChange={(newUom) => setFormData((prev) => ({ ...prev, uom: newUom }))}
-          units={productUnits}
-          onChange={setProductUnits}
-          disabled={submitting}
-        />
-      </Modal>
+        selectedProduct={selectedProduct}
+        baseUom={formData.uom || selectedProduct?.uom}
+        onBaseUomChange={(newUom) => setFormData((prev) => ({ ...prev, uom: newUom }))}
+        units={productUnits}
+        onUnitsChange={setProductUnits}
+        submitting={submitting}
+        onSave={handleSaveSubUnits}
+      />
 
-      {/* Modal Điều Chỉnh Tồn Kho */}
-      <Modal
+      <StockAdjustModal
         isOpen={isAdjustOpen}
         onClose={() => setIsAdjustOpen(false)}
-        title={`Điều Chỉnh Tồn Kho: ${selectedProduct?.name || ''}`}
-        size="md"
-        footer={
-          <>
-            <button className="btn btn-outline" onClick={() => setIsAdjustOpen(false)} disabled={submitting}>
-              Hủy
-            </button>
-            <button className="btn btn-primary" onClick={handleAdjustSubmit} disabled={submitting}>
-              {submitting ? 'Đang lưu...' : 'Xác nhận điều chỉnh'}
-            </button>
-          </>
-        }
-      >
-        <form onSubmit={handleAdjustSubmit}>
-          <div className="form-group">
-            <label className="form-label">Kho Điều Chỉnh</label>
-            {!isOverview && currentWarehouseObj ? (
-              <div
-                style={{
-                  padding: '0.65rem 0.85rem',
-                  borderRadius: 'var(--radius-md)',
-                  background: 'var(--bg-tertiary)',
-                  border: '1px solid var(--border-color)',
-                  fontWeight: 700,
-                  fontSize: '0.875rem',
-                  color: 'var(--primary)',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                }}
-              >
-                <span>{currentWarehouseObj.name}</span>
-                <span className="mono" style={{ color: 'var(--text-secondary)' }}>
-                  Tồn hiện tại: {formatStockDisplay(
-                    getProductStockForWarehouse(selectedProduct, currentWarehouseObj.id),
-                    getProductUnits(selectedProduct),
-                    getBaseUnit(selectedProduct).unitName
-                  )}
-                </span>
-              </div>
-            ) : (
-              <select
-                className="form-select"
-                value={adjustData.warehouse}
-                onChange={(e) => {
-                  const newWh = e.target.value;
-                  const newWhStock = getProductStockForWarehouse(selectedProduct, newWh);
-                  setAdjustData({
-                    ...adjustData,
-                    warehouse: newWh,
-                    quantity: newWhStock,
-                  });
-                }}
-              >
-                {warehouses.map((wh) => (
-                  <option key={wh.id} value={wh.id}>
-                    {wh.name} - Tồn hiện tại: {formatStockDisplay(
-                      getProductStockForWarehouse(selectedProduct, wh.id),
-                      getProductUnits(selectedProduct),
-                      getBaseUnit(selectedProduct).unitName
-                    )}
-                  </option>
-                ))}
-              </select>
-            )}
-            {!isOverview && currentWarehouseObj && (
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '4px' }}>
-                * Đang ở chế độ xem kho riêng, chỉ được phép điều chỉnh tồn kho cho {currentWarehouseObj.name}.
-              </div>
-            )}
-          </div>
+        selectedProduct={selectedProduct}
+        isOverview={isOverview}
+        currentWarehouseObj={currentWarehouseObj}
+        warehouses={warehouses}
+        adjustData={adjustData}
+        setAdjustData={setAdjustData}
+        reasons={STOCK_ADJUST_REASONS}
+        submitting={submitting}
+        onSubmit={handleAdjustSubmit}
+        getProductStockForWarehouse={getProductStockForWarehouse}
+      />
 
-          <div className="form-group">
-            <label className="form-label">Cách Thức Điều Chỉnh</label>
-            <div style={{ display: 'flex', gap: '1rem', marginTop: '0.25rem' }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', cursor: 'pointer', fontSize: '0.875rem' }}>
-                <input
-                  type="radio"
-                  name="adjustMode"
-                  value="delta"
-                  checked={adjustData.mode === 'delta'}
-                  onChange={() => setAdjustData({ ...adjustData, mode: 'delta' })}
-                />
-                <span>Tăng / Giảm độ lệch</span>
-              </label>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', cursor: 'pointer', fontSize: '0.875rem' }}>
-                <input
-                  type="radio"
-                  name="adjustMode"
-                  value="quantity"
-                  checked={adjustData.mode === 'quantity'}
-                  onChange={() => setAdjustData({ ...adjustData, mode: 'quantity' })}
-                />
-                <span>Nhập số lượng thực tế mới</span>
-              </label>
-            </div>
-          </div>
-
-          {adjustData.mode === 'delta' ? (
-            <div className="form-group">
-              <label className="form-label">
-                Số Lượng Chênh Lệch
-              </label>
-              <input
-                type="number"
-                step="any"
-                className="form-input mono"
-                placeholder="VD: 5 hoặc -3"
-                value={adjustData.delta ?? ''}
-                onChange={(e) => setAdjustData({ ...adjustData, delta: e.target.value })}
-                required
-              />
-            </div>
-          ) : (
-            <div className="form-group">
-              <label className="form-label">Số Lượng Tồn Thực Tế Mới Tại Kho</label>
-              <input
-                type="number"
-                step="any"
-                min="0"
-                className="form-input mono"
-                value={adjustData.quantity}
-                onChange={(e) => setAdjustData({ ...adjustData, quantity: e.target.value })}
-                required
-              />
-            </div>
-          )}
-
-          <div className="form-group">
-            <label className="form-label">Lý Do Điều Chỉnh</label>
-            <select
-              className="form-select"
-              value={adjustData.reason}
-              onChange={(e) => setAdjustData({ ...adjustData, reason: e.target.value })}
-            >
-              {STOCK_ADJUST_REASONS.map((r, i) => (
-                <option key={i} value={r}>
-                  {r}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="form-group">
-            <label className="form-label">Ghi Chú Chi Tiết</label>
-            <textarea
-              className="form-textarea"
-              rows={2}
-              placeholder="VD: Kiểm kê kho cuối tháng 10..."
-              value={adjustData.note}
-              onChange={(e) => setAdjustData({ ...adjustData, note: e.target.value })}
-            />
-          </div>
-        </form>
-      </Modal>
-
-      {/* Modal Đổi Tên Kho */}
-      <Modal
-        isOpen={isRenameWarehouseOpen}
-        onClose={() => setIsRenameWarehouseOpen(false)}
-        title="Đổi Tên Kho Hàng"
-        size="md"
-        footer={
-          <>
-            <button className="btn btn-outline" onClick={() => setIsRenameWarehouseOpen(false)} disabled={submitting}>
-              Hủy
-            </button>
-            <button className="btn btn-primary" onClick={handleRenameWarehouseSubmit} disabled={submitting}>
-              {submitting ? 'Đang lưu...' : 'Lưu tên mới'}
-            </button>
-          </>
-        }
-      >
-        <form onSubmit={handleRenameWarehouseSubmit}>
-          <div className="form-group">
-            <label className="form-label">Mã Kho (Định danh hệ thống)</label>
-            <input
-              type="text"
-              className="form-input mono"
-              value={renameWarehouseData.id}
-              disabled
-              style={{ background: 'var(--bg-tertiary)' }}
-            />
-          </div>
-
-          <div className="form-group">
-            <label className="form-label">
-              Tên Kho Đầy Đủ <span className="req">*</span>
-            </label>
-            <input
-              type="text"
-              className="form-input"
-              placeholder="VD: Kho Trung Tâm - KCN Vĩnh Lộc"
-              value={renameWarehouseData.name}
-              onChange={(e) => setRenameWarehouseData({ ...renameWarehouseData, name: e.target.value })}
-              required
-            />
-          </div>
-
-          <div className="form-group">
-            <label className="form-label">Tên Viết Tắt Hiển Thị Trên Bảng & Menu</label>
-            <input
-              type="text"
-              className="form-input"
-              placeholder="VD: Kho 1"
-              value={renameWarehouseData.shortName}
-              onChange={(e) => setRenameWarehouseData({ ...renameWarehouseData, shortName: e.target.value })}
-            />
-          </div>
-        </form>
-      </Modal>
-
-      {/* Modal Thêm Kho Mới */}
-      <Modal
-        isOpen={isAddWarehouseOpen}
-        onClose={() => setIsAddWarehouseOpen(false)}
-        title="Thêm Kho Hàng Mới"
-        size="md"
-        footer={
-          <>
-            <button className="btn btn-outline" onClick={() => setIsAddWarehouseOpen(false)} disabled={submitting}>
-              Hủy
-            </button>
-            <button className="btn btn-primary" onClick={handleAddWarehouseSubmit} disabled={submitting}>
-              {submitting ? 'Đang tạo...' : 'Tạo kho hàng'}
-            </button>
-          </>
-        }
-      >
-        <form onSubmit={handleAddWarehouseSubmit}>
-          <div className="form-group">
-            <label className="form-label">
-              Tên Kho Đầy Đủ <span className="req">*</span>
-            </label>
-            <input
-              type="text"
-              className="form-input"
-              placeholder="VD: Kho Đà Nẵng, Kho Cần Thơ..."
-              value={addWarehouseData.name}
-              onChange={(e) => setAddWarehouseData({ ...addWarehouseData, name: e.target.value })}
-              required
-              autoFocus
-            />
-          </div>
-
-          <div className="form-group">
-            <label className="form-label">Tên Viết Tắt (Hiển thị thẻ tab & bảng)</label>
-            <input
-              type="text"
-              className="form-input"
-              placeholder="VD: Kho 4, Kho ĐN..."
-              value={addWarehouseData.shortName}
-              onChange={(e) => setAddWarehouseData({ ...addWarehouseData, shortName: e.target.value })}
-            />
-          </div>
-
-          <div className="form-group">
-            <label className="form-label">Địa Chỉ / Vị Trí Kho</label>
-            <input
-              type="text"
-              className="form-input"
-              placeholder="VD: 123 Đường Số 5, P. Hòa Khánh..."
-              value={addWarehouseData.address || ''}
-              onChange={(e) => setAddWarehouseData({ ...addWarehouseData, address: e.target.value })}
-            />
-          </div>
-
-          <div className="form-group">
-            <label className="form-label">Ghi Chú</label>
-            <textarea
-              className="form-textarea"
-              rows={2}
-              placeholder="Ghi chú thêm về kho..."
-              value={addWarehouseData.note || ''}
-              onChange={(e) => setAddWarehouseData({ ...addWarehouseData, note: e.target.value })}
-            />
-          </div>
-        </form>
-      </Modal>
-
-      {/* Modal Xác Nhận Xóa Kho */}
-      <ConfirmModal
-        isOpen={isDeleteWhConfirmOpen}
-        onClose={() => setIsDeleteWhConfirmOpen(false)}
-        onConfirm={handleConfirmDeleteWarehouse}
-        title="Xác Nhận Xóa Kho Hàng"
-        message={`Bạn có chắc chắn muốn xóa kho "${warehouseToDelete?.name || ''}" (${warehouseToDelete?.id || ''}) không? Thao tác này sẽ xóa định danh kho khỏi hệ thống.`}
-        confirmText="Xóa kho"
-        isDanger={true}
-        isLoading={submitting}
+      <WarehouseModals
+        isRenameOpen={isRenameWarehouseOpen}
+        onCloseRename={() => setIsRenameWarehouseOpen(false)}
+        renameData={renameWarehouseData}
+        setRenameData={setRenameWarehouseData}
+        onSubmitRename={handleRenameWarehouseSubmit}
+        isAddOpen={isAddWarehouseOpen}
+        onCloseAdd={() => setIsAddWarehouseOpen(false)}
+        addData={addWarehouseData}
+        setAddData={setAddWarehouseData}
+        onSubmitAdd={handleAddWarehouseSubmit}
+        isDeleteConfirmOpen={isDeleteWhConfirmOpen}
+        onCloseDeleteConfirm={() => setIsDeleteWhConfirmOpen(false)}
+        warehouseToDelete={warehouseToDelete}
+        onConfirmDelete={handleConfirmDeleteWarehouse}
+        submitting={submitting}
       />
 
 
-      {/* Drawer Xem Lịch Sử Sổ Kho */}
-      <Drawer
+      <StockHistoryDrawer
         isOpen={isHistoryOpen}
         onClose={() => setIsHistoryOpen(false)}
-        title={`Sổ Kho: ${selectedProduct?.name || ''}`}
-        subtitle={`Mã SKU: ${selectedProduct?.sku || ''} | Tổng tồn: ${formatNumber(selectedProduct?.totalStock || 0)}`}
-        width="680px"
-      >
-        <div style={{ marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-          <TimeFilter
-            mode={historyTimeMode}
-            onModeChange={(newMode) => {
-              setHistoryTimeMode(newMode);
-              if (selectedProduct) {
-                const p = newMode === 'all'
-                  ? undefined
-                  : (newMode === 'day' ? historyDate : (newMode === 'range' ? { fromDate: historyFromDate, toDate: historyToDate } : historyMonth));
-                loadStockHistory(selectedProduct.id, p);
-              }
-            }}
-            month={historyMonth}
-            onMonthChange={(m) => {
-              setHistoryMonth(m);
-              if (selectedProduct) loadStockHistory(selectedProduct.id, m);
-            }}
-            date={historyDate}
-            onDateChange={(d) => {
-              setHistoryDate(d);
-              if (selectedProduct) loadStockHistory(selectedProduct.id, d);
-            }}
-            fromDate={historyFromDate}
-            onFromDateChange={(fd) => {
-              setHistoryFromDate(fd);
-              if (selectedProduct) loadStockHistory(selectedProduct.id, { fromDate: fd, toDate: historyToDate });
-            }}
-            toDate={historyToDate}
-            onToDateChange={(td) => {
-              setHistoryToDate(td);
-              if (selectedProduct) loadStockHistory(selectedProduct.id, { fromDate: historyFromDate, toDate: td });
-            }}
-            showAll={true}
-            allLabel="Toàn bộ"
-            showRange={true}
-          />
-        </div>
-
-        {historyLoading ? (
-          <p style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)' }}>
-            Đang tải dữ liệu sổ kho...
-          </p>
-        ) : historyRecords.length === 0 ? (
-          <EmptyState
-            icon={History}
-            title="Chưa có biến động kho"
-            description={
-              historyTimeMode === 'day'
-                ? `Không có bản ghi xuất/nhập/điều chỉnh kho nào trong ngày ${historyDate}.`
-                : historyTimeMode === 'range'
-                ? `Không có bản ghi xuất/nhập/điều chỉnh kho nào từ ngày ${historyFromDate} đến ${historyToDate}.`
-                : `Không có bản ghi xuất/nhập/điều chỉnh kho nào trong tháng ${historyMonth}.`
-            }
-          />
-        ) : (
-          <div className="table-responsive">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Thời Gian</th>
-                  <th>Kho</th>
-                  <th>Nguồn</th>
-                  <th style={{ textAlign: 'right' }}>Trước</th>
-                  <th style={{ textAlign: 'right' }}>Biến Động</th>
-                  <th style={{ textAlign: 'right' }}>Sau</th>
-                  <th>Lý Do</th>
-                </tr>
-              </thead>
-              <tbody>
-                {historyRecords
-                  .filter((r) => isOverview || r.warehouse === selectedWarehouse || !r.warehouse)
-                  .map((r) => {
-                    const isPositive = Number(r.delta || 0) > 0;
-                    const whObj = warehouses.find((w) => w.id === r.warehouse);
-                    return (
-                      <tr key={r.id}>
-                        <td style={{ fontSize: '0.8125rem' }}>{formatDate(r.changeDate || r.createdAt, true)}</td>
-                        <td>
-                          <span className="badge badge-neutral">{whObj?.shortName || whObj?.name || r.warehouse}</span>
-                        </td>
-                        <td>
-                          <span className="badge badge-primary">{r.sourceType}</span>
-                        </td>
-                        <td style={{ textAlign: 'right' }} className="mono">
-                          {formatNumber(r.beforeWarehouseStock)}
-                        </td>
-                        <td
-                          style={{
-                            textAlign: 'right',
-                            fontWeight: 700,
-                            color: isPositive ? 'var(--success)' : 'var(--danger)',
-                          }}
-                          className="mono"
-                        >
-                          {isPositive ? `+${formatNumber(r.delta)}` : formatNumber(r.delta)}
-                        </td>
-                        <td style={{ textAlign: 'right', fontWeight: 600 }} className="mono">
-                          {formatNumber(r.afterWarehouseStock)}
-                        </td>
-                        <td style={{ fontSize: '0.8125rem' }}>{r.reason || r.note || '—'}</td>
-                      </tr>
-                    );
-                  })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Drawer>
+        selectedProduct={selectedProduct}
+        historyTimeMode={historyTimeMode}
+        setHistoryTimeMode={setHistoryTimeMode}
+        historyMonth={historyMonth}
+        setHistoryMonth={setHistoryMonth}
+        historyDate={historyDate}
+        setHistoryDate={setHistoryDate}
+        historyFromDate={historyFromDate}
+        setHistoryFromDate={setHistoryFromDate}
+        historyToDate={historyToDate}
+        setHistoryToDate={setHistoryToDate}
+        loadStockHistory={loadStockHistory}
+        historyLoading={historyLoading}
+        historyRecords={historyRecords}
+        isOverview={isOverview}
+        selectedWarehouse={selectedWarehouse}
+        warehouses={warehouses}
+      />
     </div>
   );
 }

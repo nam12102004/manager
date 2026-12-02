@@ -31,7 +31,7 @@ public class Repository<T> : IRepository<T> where T : class
         return await _dbSet.Where(predicate).ToListAsync(ct);
     }
 
-    public virtual IQueryable<T> Query()
+    protected virtual IQueryable<T> Query()
     {
         return _dbSet.AsQueryable();
     }

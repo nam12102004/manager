@@ -1,5 +1,4 @@
 import { employeesApi } from '../api/endpoints';
-import { auditService } from './auditService';
 
 /**
  * Frontend Business Logic & Service for Employees (Nhân viên xuất hàng)
@@ -24,27 +23,11 @@ export const employeeService = {
       notes: formData.notes?.trim() || undefined,
     };
 
-    const result = await employeesApi.create(payload);
-    auditService.logAction({
-      action: 'CREATE',
-      entityName: 'Employee',
-      entityId: String(result?.id || 'Mới'),
-      entityDisplayName: `Nhân viên: ${result?.name || payload.name}`,
-      details: `Thêm nhân viên mới: ${result?.name || payload.name}`,
-    });
-    return result;
+    return await employeesApi.create(payload);
   },
 
-  async delete(id, name = '') {
-    const result = await employeesApi.delete(id);
-    auditService.logAction({
-      action: 'DELETE',
-      entityName: 'Employee',
-      entityId: String(id),
-      entityDisplayName: `Nhân viên: ${name || id}`,
-      details: `Xóa nhân viên: ${name || id}`,
-    });
-    return result;
+  async delete(id) {
+    return await employeesApi.delete(id);
   },
 
   /**

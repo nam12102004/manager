@@ -33,6 +33,7 @@ public class StockReportItemDto
     public StockReportWarehouseDetailDto Warehouse1 { get; set; } = new();
     public StockReportWarehouseDetailDto Warehouse2 { get; set; } = new();
     public StockReportWarehouseDetailDto Warehouse3 { get; set; } = new();
+    public Dictionary<string, decimal> WarehouseStocks { get; set; } = new();
 
     public decimal TotalCostValue => ClosingStock * UnitCost;
     public decimal TotalWholesaleValue => ClosingStock * WholesalePrice;

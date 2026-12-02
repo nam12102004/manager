@@ -10,8 +10,6 @@ import {
   Phone,
   Mail,
   MapPin,
-  AlertCircle,
-  TrendingUp,
   Printer,
   Menu,
   ChevronLeft,
@@ -20,16 +18,15 @@ import {
   ReceiptText,
   FileSpreadsheet,
 } from 'lucide-react';
-import { formatVND, formatDate, getDebtStatus, parseJsonList, normalizeText, getCurrentMonthStr, getCurrentDateStr, getPartnerWarehouseDebt } from '../utils/formatters';
+import { formatVND, parseJsonList, getCurrentMonthStr, getCurrentDateStr, getPartnerWarehouseDebt } from '../utils/formatters';
 import { DEBT_ADJUST_REASONS } from '../utils/constants';
 import { useNotification } from '../context/NotificationContext';
 import { useExport } from '../context/ExportContext';
 import SearchBar from '../components/common/SearchBar';
-import SearchableSelect from '../components/common/SearchableSelect';
 import SortDropdown from '../components/common/SortDropdown';
-import TimeFilter from '../components/common/TimeFilter';
-import Modal from '../components/common/Modal';
-import Drawer from '../components/common/Drawer';
+import PartnerDebtAdjustModal from '../components/partners/PartnerDebtAdjustModal';
+import PartnerDebtHistoryDrawer from '../components/partners/PartnerDebtHistoryDrawer';
+import PartnerFormModal from '../components/partners/PartnerFormModal';
 import EmptyState from '../components/common/EmptyState';
 import PrintVoucherModal from '../components/common/PrintVoucherModal';
 import Pagination from '../components/common/Pagination';
@@ -1029,565 +1026,67 @@ export default function Customers() {
         itemLabel="khách hàng"
       />
 
-      {/* Modal Thêm Khách Hàng */}
-      <Modal
+      <PartnerFormModal
         isOpen={isCreateOpen}
         onClose={() => setIsCreateOpen(false)}
-        title="Thêm Mới Khách Hàng"
-        size="lg"
-        footer={
-          <>
-            <button className="btn btn-outline" onClick={() => setIsCreateOpen(false)} disabled={submitting}>
-              Hủy
-            </button>
-            <button className="btn btn-primary" onClick={handleCreateSubmit} disabled={submitting}>
-              {submitting ? 'Đang lưu...' : 'Thêm khách hàng'}
-            </button>
-          </>
-        }
-      >
-        <form onSubmit={handleCreateSubmit}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem' }}>
-            <div className="form-group">
-              <label className="form-label">
-                Mã Khách Hàng
-              </label>
-              <input
-                type="text"
-                className="form-input mono"
-                placeholder="VD: KH001"
-                value={formData.code}
-                onChange={(e) => setFormData({ ...formData, code: e.target.value })}
-              />
-            </div>
+        mode="create"
+        partnerType="customer"
+        formData={formData}
+        setFormData={setFormData}
+        regionOptions={regionOptions}
+        submitting={submitting}
+        onSubmit={handleCreateSubmit}
+      />
 
-            <div className="form-group" style={{ gridColumn: 'span 2' }}>
-              <label className="form-label">
-                Tên Khách Hàng <span className="req">*</span>
-              </label>
-              <input
-                type="text"
-                className="form-input"
-                placeholder="VD: Công ty TNHH Hoàng Gia hoặc Nguyễn Văn A"
-                value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                required
-              />
-            </div>
-
-            <div className="form-group">
-              <label className="form-label">Số điện thoại (Nhập nhiều số cách nhau bởi phẩy hoặc /)</label>
-              <input
-                type="text"
-                className="form-input mono"
-                placeholder="VD: 0987654321, 0912345678"
-                value={formData.phone}
-                onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-              />
-            </div>
-
-            <div className="form-group">
-              <label className="form-label">Email</label>
-              <input
-                type="email"
-                className="form-input"
-                placeholder="VD: khachhang@gmail.com"
-                value={formData.email}
-                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-              />
-            </div>
-
-            <div className="form-group">
-              <label className="form-label">Khu Vực</label>
-              <SearchableSelect
-                allowCustom={true}
-                options={regionOptions}
-                value={formData.region}
-                onChange={(val) => setFormData({ ...formData, region: val })}
-                placeholder="-- Chọn hoặc gõ khu vực mới --"
-                searchPlaceholder="Tìm hoặc gõ khu vực mới..."
-              />
-            </div>
-
-            <div className="form-group" style={{ gridColumn: 'span 2' }}>
-              <label className="form-label">Địa chỉ</label>
-              <input
-                type="text"
-                className="form-input"
-                placeholder="VD: 123 Nguyễn Trãi, Quận 1, TP.HCM"
-                value={formData.address}
-                onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-              />
-            </div>
-          </div>
-
-          <div style={{ height: '1px', backgroundColor: 'var(--border-color)', margin: '1.25rem 0' }} />
-
-          <h4 style={{ fontSize: '0.9375rem', fontWeight: 700, marginBottom: '0.875rem' }}>
-            Thiết Lập Công Nợ Ban Đầu
-          </h4>
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1rem' }}>
-            <div className="form-group">
-              <label className="form-label">Dư nợ ban đầu</label>
-              <input
-                type="number"
-                className="form-input mono"
-                placeholder="0"
-                value={formData.initialDebt ?? ''}
-                onChange={(e) => setFormData({ ...formData, initialDebt: e.target.value })}
-              />
-            </div>
-            <div className="form-group">
-              <label className="form-label">Kho ghi nhận nợ đầu</label>
-              <select
-                className="form-select"
-                value={formData.initialDebtWarehouse || 'warehouse1'}
-                onChange={(e) => setFormData({ ...formData, initialDebtWarehouse: e.target.value })}
-              >
-                <option value="warehouse1">Kho 1</option>
-                <option value="warehouse2">Kho 2</option>
-                <option value="warehouse3">Kho 3</option>
-              </select>
-            </div>
-          </div>
-
-          <div className="form-group">
-            <label className="form-label">Ghi chú thêm</label>
-            <textarea
-              className="form-textarea"
-              rows={2}
-              placeholder="VD: Khách sỉ đại lý cấp 1..."
-              value={formData.notes}
-              onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-            />
-          </div>
-        </form>
-      </Modal>
-
-      {/* Modal Chỉnh Sửa Khách Hàng */}
-      <Modal
+      <PartnerFormModal
         isOpen={isEditOpen}
         onClose={() => setIsEditOpen(false)}
-        title={`Chỉnh Sửa: ${selectedCustomer?.name || ''}`}
-        size="lg"
-        footer={
-          <>
-            <button className="btn btn-outline" onClick={() => setIsEditOpen(false)} disabled={submitting}>
-              Hủy
-            </button>
-            <button className="btn btn-primary" onClick={handleEditSubmit} disabled={submitting}>
-              {submitting ? 'Đang lưu...' : 'Lưu thay đổi'}
-            </button>
-          </>
-        }
-      >
-        <form onSubmit={handleEditSubmit}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem' }}>
-            <div className="form-group" style={{ gridColumn: 'span 2' }}>
-              <label className="form-label">
-                Tên Khách Hàng <span className="req">*</span>
-              </label>
-              <input
-                type="text"
-                className="form-input"
-                value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                required
-              />
-            </div>
+        mode="edit"
+        partnerType="customer"
+        selectedPartner={selectedCustomer}
+        formData={formData}
+        setFormData={setFormData}
+        regionOptions={regionOptions}
+        submitting={submitting}
+        onSubmit={handleEditSubmit}
+      />
 
-            <div className="form-group" style={{ gridColumn: 'span 2' }}>
-              <label className="form-label">Số điện thoại (Nhập nhiều số cách nhau bởi phẩy hoặc /)</label>
-              <input
-                type="text"
-                className="form-input mono"
-                placeholder="VD: 0987654321, 0912345678"
-                value={formData.phone}
-                onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-              />
-            </div>
-
-            <div className="form-group">
-              <label className="form-label">Email</label>
-              <input
-                type="email"
-                className="form-input"
-                value={formData.email}
-                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-              />
-            </div>
-
-            <div className="form-group">
-              <label className="form-label">Khu Vực</label>
-              <SearchableSelect
-                allowCustom={true}
-                options={regionOptions}
-                value={formData.region}
-                onChange={(val) => setFormData({ ...formData, region: val })}
-                placeholder="-- Chọn hoặc gõ khu vực mới --"
-                searchPlaceholder="Tìm hoặc gõ khu vực mới..."
-              />
-            </div>
-
-            <div className="form-group" style={{ gridColumn: 'span 2' }}>
-              <label className="form-label">Địa chỉ</label>
-              <input
-                type="text"
-                className="form-input"
-                value={formData.address}
-                onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-              />
-            </div>
-
-            <div className="form-group" style={{ gridColumn: 'span 2' }}>
-              <label className="form-label">Ghi chú</label>
-              <textarea
-                className="form-textarea"
-                rows={2}
-                value={formData.notes}
-                onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-              />
-            </div>
-          </div>
-        </form>
-      </Modal>
-
-      {/* Modal Điều Chỉnh Công Nợ */}
-      <Modal
+      <PartnerDebtAdjustModal
         isOpen={isAdjustOpen}
         onClose={() => setIsAdjustOpen(false)}
-        title={`Điều Chỉnh Sổ Nợ: ${selectedCustomer?.name || ''}`}
-        size="md"
-        footer={
-          <>
-            <button className="btn btn-outline" onClick={() => setIsAdjustOpen(false)} disabled={submitting}>
-              Hủy
-            </button>
-            <button className="btn btn-primary" onClick={handleAdjustSubmit} disabled={submitting}>
-              {submitting ? 'Đang lưu...' : 'Xác nhận điều chỉnh'}
-            </button>
-          </>
-        }
-      >
-        <form onSubmit={handleAdjustSubmit}>
-          <div className="form-group" style={{ marginBottom: '1rem' }}>
-            <label className="form-label">Kho Điều Chỉnh Công Nợ <span className="req">*</span></label>
-            <select
-              className="form-select"
-              value={adjustData.warehouse || 'warehouse1'}
-              onChange={(e) => {
-                const wh = e.target.value;
-                const whDebt = selectedCustomer?.warehouseDebts?.[wh] ?? 0;
-                setAdjustData({
-                  ...adjustData,
-                  warehouse: wh,
-                  newDebt: whDebt,
-                  delta: 0
-                });
-              }}
-            >
-              <option value="warehouse1">Kho 1</option>
-              <option value="warehouse2">Kho 2</option>
-              <option value="warehouse3">Kho 3</option>
-            </select>
-          </div>
+        partnerType="customer"
+        partner={selectedCustomer}
+        adjustData={adjustData}
+        setAdjustData={setAdjustData}
+        reasons={DEBT_ADJUST_REASONS}
+        submitting={submitting}
+        onSubmit={handleAdjustSubmit}
+      />
 
-          <div
-            style={{
-              padding: '0.75rem 1rem',
-              borderRadius: 'var(--radius-md)',
-              background: 'var(--bg-tertiary)',
-              marginBottom: '1rem',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-            }}
-          >
-            <span style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
-              Nợ tại {adjustData.warehouse === 'warehouse2' ? 'Kho 2' : adjustData.warehouse === 'warehouse3' ? 'Kho 3' : 'Kho 1'}:
-            </span>
-            <span className="mono" style={{ fontSize: '1.125rem', fontWeight: 800 }}>
-              {formatVND(selectedCustomer?.warehouseDebts?.[adjustData.warehouse || 'warehouse1'] ?? 0)}
-              <span style={{ fontSize: '0.8125rem', fontWeight: 400, color: 'var(--text-muted)', marginLeft: '8px' }}>
-                (Tổng: {formatVND(selectedCustomer?.debt || 0)})
-              </span>
-            </span>
-          </div>
-
-          <div className="form-group">
-            <label className="form-label">Phương thức điều chỉnh</label>
-            <div style={{ display: 'flex', gap: '1rem', marginTop: '0.25rem' }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', cursor: 'pointer', fontSize: '0.875rem' }}>
-                <input
-                  type="radio"
-                  name="custDebtAdjustMode"
-                  value="delta"
-                  checked={adjustData.mode === 'delta'}
-                  onChange={() => setAdjustData({ ...adjustData, mode: 'delta' })}
-                />
-                <span>Tăng / Giảm độ lệch</span>
-              </label>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', cursor: 'pointer', fontSize: '0.875rem' }}>
-                <input
-                  type="radio"
-                  name="custDebtAdjustMode"
-                  value="newDebt"
-                  checked={adjustData.mode === 'newDebt'}
-                  onChange={() => setAdjustData({ ...adjustData, mode: 'newDebt' })}
-                />
-                <span>Thiết lập số nợ mới cụ thể</span>
-              </label>
-            </div>
-          </div>
-
-          {adjustData.mode === 'delta' ? (
-            <div className="form-group">
-              <label className="form-label">
-                Độ Lệch Công Nợ
-              </label>
-              <input
-                type="number"
-                step="any"
-                className="form-input mono"
-                placeholder="VD: 500000 hoặc -200000"
-                value={adjustData.delta ?? ''}
-                onChange={(e) => setAdjustData({ ...adjustData, delta: e.target.value })}
-                required
-              />
-            </div>
-          ) : (
-            <div className="form-group">
-              <label className="form-label">Số Nợ Mới Thiết Lập</label>
-              <input
-                type="number"
-                step="any"
-                className="form-input mono"
-                value={adjustData.newDebt}
-                onChange={(e) => setAdjustData({ ...adjustData, newDebt: e.target.value })}
-                required
-              />
-            </div>
-          )}
-
-          <div className="form-group">
-            <label className="form-label">Lý do điều chỉnh</label>
-            <select
-              className="form-select"
-              value={adjustData.reason}
-              onChange={(e) => setAdjustData({ ...adjustData, reason: e.target.value })}
-            >
-              {DEBT_ADJUST_REASONS.map((r, i) => (
-                <option key={i} value={r}>
-                  {r}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="form-group">
-            <label className="form-label">Ghi chú chi tiết</label>
-            <textarea
-              className="form-textarea"
-              rows={2}
-              placeholder="VD: Biên bản đối soát ngày 30/10..."
-              value={adjustData.note}
-              onChange={(e) => setAdjustData({ ...adjustData, note: e.target.value })}
-            />
-          </div>
-        </form>
-      </Modal>
-
-      {/* Drawer Xem Lịch Sử Sổ Nợ Khách Hàng */}
-      <Drawer
+      <PartnerDebtHistoryDrawer
         isOpen={isHistoryOpen}
         onClose={() => setIsHistoryOpen(false)}
-        title={`Sổ Nợ Khách Hàng: ${selectedCustomer?.name || ''}`}
-        subtitle={`Mã KH: ${selectedCustomer?.code || ''} | Dư nợ hiện tại: ${formatVND(selectedCustomer?.debt || 0)}`}
-        width="680px"
-      >
-        <div style={{ marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-          <select
-            className="form-control"
-            style={{ width: 'auto', minWidth: '130px', fontSize: '0.8125rem', padding: '0.35rem 0.65rem' }}
-            value={historyWarehouse}
-            onChange={(e) => {
-              const wh = e.target.value;
-              setHistoryWarehouse(wh);
-              if (selectedCustomer) {
-                const p = historyTimeMode === 'all'
-                  ? undefined
-                  : (historyTimeMode === 'day' ? historyDate : (historyTimeMode === 'range' ? { fromDate: historyFromDate, toDate: historyToDate } : historyMonth));
-                loadDebtHistory(selectedCustomer.id, p, wh);
-              }
-            }}
-          >
-            <option value="all">Tất cả kho</option>
-            {warehouses.map((w) => (
-              <option key={w.id} value={w.id}>{w.name || w.shortName}</option>
-            ))}
-          </select>
-          <TimeFilter
-            mode={historyTimeMode}
-            onModeChange={(newMode) => {
-              setHistoryTimeMode(newMode);
-              if (selectedCustomer) {
-                const p = newMode === 'all'
-                  ? undefined
-                  : (newMode === 'day' ? historyDate : (newMode === 'range' ? { fromDate: historyFromDate, toDate: historyToDate } : historyMonth));
-                loadDebtHistory(selectedCustomer.id, p);
-              }
-            }}
-            month={historyMonth}
-            onMonthChange={(m) => {
-              setHistoryMonth(m);
-              if (selectedCustomer) loadDebtHistory(selectedCustomer.id, m);
-            }}
-            date={historyDate}
-            onDateChange={(d) => {
-              setHistoryDate(d);
-              if (selectedCustomer) loadDebtHistory(selectedCustomer.id, d);
-            }}
-            fromDate={historyFromDate}
-            onFromDateChange={(fd) => {
-              setHistoryFromDate(fd);
-              if (selectedCustomer) loadDebtHistory(selectedCustomer.id, { fromDate: fd, toDate: historyToDate });
-            }}
-            toDate={historyToDate}
-            onToDateChange={(td) => {
-              setHistoryToDate(td);
-              if (selectedCustomer) loadDebtHistory(selectedCustomer.id, { fromDate: historyFromDate, toDate: td });
-            }}
-            showAll={true}
-            allLabel="Toàn bộ"
-            showRange={true}
-          />
-        </div>
-
-        {historyLoading ? (
-          <p style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)' }}>
-            Đang tải dữ liệu sổ nợ...
-          </p>
-        ) : debtHistoryRecords.length === 0 ? (
-          <EmptyState
-            icon={History}
-            title="Chưa có lịch sử công nợ"
-            description={
-              historyTimeMode === 'all'
-                ? 'Chưa ghi nhận giao dịch công nợ nào trong toàn bộ thời gian.'
-                : historyTimeMode === 'day'
-                ? `Không có giao dịch công nợ nào trong ngày ${historyDate}.`
-                : historyTimeMode === 'range'
-                ? `Không có giao dịch công nợ nào từ ngày ${historyFromDate} đến ${historyToDate}.`
-                : `Không có giao dịch công nợ nào trong tháng ${historyMonth}.`
-            }
-          />
-        ) : (
-          <div className="table-responsive">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th style={{ width: '135px' }}>Thời Gian</th>
-                  <th style={{ width: '120px' }}>Mã Phiếu</th>
-                  <th style={{ width: '95px' }}>Nghiệp Vụ</th>
-                  <th style={{ textAlign: 'right', width: '110px' }}>Nợ Trước</th>
-                  <th style={{ textAlign: 'right', width: '115px' }}>Phát Sinh</th>
-                  <th style={{ textAlign: 'right', width: '110px' }}>Nợ Sau</th>
-                  <th>Lý Do / Ghi Chú</th>
-                </tr>
-              </thead>
-              <tbody>
-                {debtHistoryRecords.map((r) => {
-                  const isIncrease = Number(r.delta || 0) > 0;
-                  const isRowSelected = selectedVoucherDetail?.record?.id === r.id;
-                  return (
-                    <tr
-                      key={r.id}
-                      onClick={() => {
-                        setSelectedVoucherDetail({
-                          record: r,
-                          sourceType: r.sourceType,
-                          referenceType: r.referenceType,
-                          referenceId: r.referenceId,
-                          customer: selectedCustomer,
-                        });
-                      }}
-                      style={{
-                        cursor: 'pointer',
-                        backgroundColor: isRowSelected ? 'rgba(37, 99, 235, 0.12)' : undefined,
-                        transition: 'background-color 0.15s ease',
-                      }}
-                      title="Bấm để xem chi tiết phiếu xuất / thu / chi ở bảng bên trái"
-                    >
-                      <td style={{ fontSize: '0.8125rem', whiteSpace: 'nowrap' }}>{formatDate(r.createdAt, true)}</td>
-                      <td>
-                        {r.referenceId ? (
-                          <span
-                            className="mono"
-                            style={{
-                              fontWeight: 700,
-                              fontSize: '0.78rem',
-                              color: 'var(--primary, #2563eb)',
-                              backgroundColor: 'var(--primary-light, #eff6ff)',
-                              padding: '2px 6px',
-                              borderRadius: '4px',
-                              border: '1px solid rgba(37, 99, 235, 0.2)',
-                            }}
-                          >
-                            {r.referenceId}
-                          </span>
-                        ) : (
-                          <span style={{ color: 'var(--text-muted)' }}>—</span>
-                        )}
-                      </td>
-                      <td>
-                        <span className={
-                          r.sourceType === 'export'
-                            ? 'badge badge-primary'
-                            : r.sourceType === 'receipt'
-                            ? 'badge badge-success'
-                            : r.sourceType === 'payment'
-                            ? 'badge badge-danger'
-                            : (r.sourceType === 'opening_balance' || r.sourceType === 'init')
-                            ? 'badge badge-info'
-                            : 'badge badge-secondary'
-                        }>
-                          {r.sourceType === 'export'
-                            ? 'Xuất'
-                            : r.sourceType === 'receipt'
-                            ? 'Thu tiền'
-                            : r.sourceType === 'payment'
-                            ? 'Chi tiền'
-                            : (r.sourceType === 'opening_balance' || r.sourceType === 'init')
-                            ? 'Số dư đầu'
-                            : 'Điều chỉnh'}
-                        </span>
-                      </td>
-                      <td style={{ textAlign: 'right' }} className="mono">
-                        {formatVND(Math.abs(r.beforeDebt))}
-                      </td>
-                      <td
-                        style={{
-                          textAlign: 'right',
-                          fontWeight: 700,
-                          color: isIncrease ? 'var(--danger)' : 'var(--success)',
-                        }}
-                        className="mono"
-                      >
-                        {formatVND(Math.abs(r.delta))}
-                      </td>
-                      <td style={{ textAlign: 'right', fontWeight: 600 }} className="mono">
-                        {formatVND(Math.abs(r.afterDebt))}
-                      </td>
-                      <td style={{ fontSize: '0.8125rem' }}>{r.reason || r.note || '—'}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Drawer>
+        partnerType="customer"
+        partner={selectedCustomer}
+        warehouses={warehouses}
+        historyWarehouse={historyWarehouse}
+        setHistoryWarehouse={setHistoryWarehouse}
+        historyTimeMode={historyTimeMode}
+        setHistoryTimeMode={setHistoryTimeMode}
+        historyMonth={historyMonth}
+        setHistoryMonth={setHistoryMonth}
+        historyDate={historyDate}
+        setHistoryDate={setHistoryDate}
+        historyFromDate={historyFromDate}
+        setHistoryFromDate={setHistoryFromDate}
+        historyToDate={historyToDate}
+        setHistoryToDate={setHistoryToDate}
+        historyLoading={historyLoading}
+        debtHistoryRecords={debtHistoryRecords}
+        loadDebtHistory={loadDebtHistory}
+        selectedVoucherDetail={selectedVoucherDetail}
+        onSelectVoucherDetail={(r) => setSelectedVoucherDetail({ record: r, sourceType: r.sourceType, referenceType: r.referenceType, referenceId: r.referenceId, customer: selectedCustomer })}
+      />
 
       {/* Modal Chi Tiết Chứng Từ (Phiếu xuất / nhập / thu / chi) bên trái */}
       <VoucherDetailModal

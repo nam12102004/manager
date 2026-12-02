@@ -1,41 +1,9 @@
 import { reportsApi } from '../api/endpoints';
 
 /**
- * Frontend Business Logic & Service for Reports & Analytics
+ * Frontend API Service & CSV Helpers for Reports & Analytics
  */
 export const reportService = {
-  /**
-   * Process and analyze debt report items
-   */
-  processDebtReport(reportData) {
-    if (!reportData || !reportData.items) {
-      return {
-        customerItems: [],
-        supplierItems: [],
-        totals: {
-          openingReceivable: 0,
-          closingReceivable: 0,
-          openingPayable: 0,
-          closingPayable: 0,
-        },
-      };
-    }
-
-    const customerItems = reportData.items.filter((it) => it.partnerType === 'customer');
-    const supplierItems = reportData.items.filter((it) => it.partnerType === 'supplier');
-
-    return {
-      customerItems,
-      supplierItems,
-      totals: {
-        openingReceivable: reportData.totalOpeningReceivable || 0,
-        closingReceivable: reportData.totalClosingReceivable || 0,
-        openingPayable: reportData.totalOpeningPayable || 0,
-        closingPayable: reportData.totalClosingPayable || 0,
-      },
-    };
-  },
-
   /**
    * Helper to download CSV string as a file
    */
@@ -178,22 +146,6 @@ export const reportService = {
 
   async getDebtReport(month, warehouse) {
     return await reportsApi.getDebtReport(month, warehouse);
-  },
-
-  async getDashboardSummary() {
-    return await reportsApi.getDashboardSummary();
-  },
-
-  async getSalesProfit(month) {
-    return await reportsApi.getSalesProfit(month);
-  },
-
-  async getInventoryValuation() {
-    return await reportsApi.getInventoryValuation();
-  },
-
-  async getCashFlow(month) {
-    return await reportsApi.getCashFlow(month);
   },
 
   async getWarehouseSales(params = {}) {

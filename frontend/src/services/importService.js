@@ -1,5 +1,4 @@
 import { importsApi, suppliersApi, customersApi, productsApi, ownersApi } from '../api/endpoints';
-import { auditService } from './auditService';
 
 /**
  * Frontend Business Logic & Service for Import Vouchers (Mua hàng, Nhập kho & Nợ Nhà cung cấp / Khách hàng)
@@ -91,7 +90,7 @@ export const importService = {
     const totals = this.calculateImportTotals({
       items: formData.items,
       discountType: formData.discountType,
-      discountValue: formData.discountValue,
+      discountValue: formData.discountValue ?? formData.discountAmount,
       paidAmount: formData.paidAmount,
     });
     const partnerType = formData.partnerType || 'supplier';
@@ -102,8 +101,7 @@ export const importService = {
       customerId: partnerType === 'customer' ? Number(formData.customerId) : undefined,
       warehouse: formData.warehouse || 'warehouse1',
       date: formData.date ? new Date(formData.date).toISOString() : new Date().toISOString(),
-      discountPercent: formData.discountType === 'percent' ? Number(formData.discountValue || 0) : undefined,
-      discountValue: formData.discountType === 'amount' ? Number(formData.discountValue || 0) : undefined,
+      discountAmount: totals.discountAmount,
       paidAmount: totals.paidAmount,
       notes: formData.notes?.trim() || undefined,
       items: formData.items.map((it) => ({
@@ -132,15 +130,7 @@ export const importService = {
       throw new Error(firstError);
     }
     const payload = this.formatImportPayload(formData);
-    const result = await importsApi.create(payload);
-    auditService.logAction({
-      action: 'CREATE',
-      entityName: 'ImportVoucher',
-      entityId: result?.voucherNumber || result?.id || 'Mới',
-      entityDisplayName: `Phiếu nhập #${result?.voucherNumber || result?.id}`,
-      details: `Lập phiếu nhập kho (${payload.partnerType === 'customer' ? 'Khách hàng' : 'NCC'}), Tổng tiền: ${(result?.totalAmount || formData.totalAmount || 0).toLocaleString()}₫`,
-    });
-    return result;
+    return await importsApi.create(payload);
   },
 
   async update(id, formData) {
@@ -150,39 +140,15 @@ export const importService = {
       throw new Error(firstError);
     }
     const payload = this.formatImportPayload(formData);
-    const result = await importsApi.update(id, payload);
-    auditService.logAction({
-      action: 'UPDATE',
-      entityName: 'ImportVoucher',
-      entityId: result?.voucherNumber || String(id),
-      entityDisplayName: `Phiếu nhập #${result?.voucherNumber || id}`,
-      details: `Chỉnh sửa phiếu nhập kho, Tổng tiền mới: ${(result?.totalAmount || 0).toLocaleString()}₫`,
-    });
-    return result;
+    return await importsApi.update(id, payload);
   },
 
   async updateStatus(id, action) {
-    const result = await importsApi.updateStatus(id, action);
-    auditService.logAction({
-      action: action === 'cancel' ? 'CANCEL' : 'STATUS_CHANGE',
-      entityName: 'ImportVoucher',
-      entityId: String(id),
-      entityDisplayName: `Phiếu nhập #${id}`,
-      details: `${action === 'cancel' ? 'Hủy' : 'Đổi trạng thái'} phiếu nhập #${id}`,
-    });
-    return result;
+    return await importsApi.updateStatus(id, action);
   },
 
   async delete(id) {
-    const result = await importsApi.delete(id);
-    auditService.logAction({
-      action: 'DELETE',
-      entityName: 'ImportVoucher',
-      entityId: String(id),
-      entityDisplayName: `Phiếu nhập #${id}`,
-      details: `Xóa vĩnh viễn phiếu nhập #${id}`,
-    });
-    return result;
+    return await importsApi.delete(id);
   },
 
   async getDependencies() {

@@ -4,6 +4,8 @@ using DebtManager.Application.DTOs.Audit;
 using DebtManager.Application.Interfaces;
 using Microsoft.AspNetCore.Mvc;
 
+namespace DebtManager.Api.Controllers;
+
 [Route("api/audit-logs")]
 [Route("api/[controller]")]
 public class AuditLogsController : BaseApiController
@@ -73,9 +75,13 @@ public class AuditLogsController : BaseApiController
             return Success(paged);
         }
 
-        var history = await _auditService.GetLoginHistoriesAsync(username, isSuccess, limit, ct);
+        var history = await _auditService.GetLoginHistoriesAsync(username, isSuccess, q, limit, ct);
         return Success(history);
     }
+
+    [HttpGet("summary")]
+    public async Task<ActionResult<ApiResponse<AuditSummaryDto>>> GetSummary(CancellationToken ct = default)
+        => Success(await _auditService.GetSummaryStatsAsync(ct));
 
     [HttpPost("login-history")]
     public async Task<ActionResult<ApiResponse<LoginHistoryDto>>> CreateLoginHistory(

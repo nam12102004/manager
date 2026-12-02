@@ -2,21 +2,17 @@ import React, { useState, useEffect } from 'react';
 import {
   Boxes,
   TrendingUp,
-  CreditCard,
   Building,
   ArrowUpRight,
-  ArrowDownLeft,
   AlertTriangle,
-  Receipt,
   Wallet,
-  Calendar,
   Layers,
   ChevronRight,
   RefreshCw,
 } from 'lucide-react';
 import StatCard from '../components/common/StatCard';
 import { dashboardService } from '../services';
-import { formatVND, formatNumber, formatDate, getCurrentMonthStr } from '../utils/formatters';
+import { formatVND, formatNumber, getCurrentMonthStr } from '../utils/formatters';
 
 export default function Dashboard({ onNavigate, onQuickAction }) {
   const [loading, setLoading] = useState(true);
@@ -32,14 +28,14 @@ export default function Dashboard({ onNavigate, onQuickAction }) {
       productCount: 0,
       customerCount: 0,
       supplierCount: 0,
+      debtCustomerCount: 0,
+      debtSupplierCount: 0,
     },
     warehouseStats: [],
     lowStockProducts: [],
     recentActivities: [],
     recentExports: [],
     recentImports: [],
-    customers: [],
-    suppliers: [],
   });
 
   const currentMonth = getCurrentMonthStr();
@@ -60,7 +56,7 @@ export default function Dashboard({ onNavigate, onQuickAction }) {
     loadDashboardData();
   }, []);
 
-  const { metrics, warehouseStats, lowStockProducts, recentExports, customers, suppliers } = data;
+  const { metrics, warehouseStats, lowStockProducts, recentExports } = data;
 
   return (
     <div>
@@ -107,7 +103,7 @@ export default function Dashboard({ onNavigate, onQuickAction }) {
         <StatCard
           title="CÔNG NỢ PHẢI THU"
           value={formatVND(metrics.totalReceivables)}
-          subtitle={`${customers.filter((c) => Number(c.debt || 0) > 0).length} khách hàng còn nợ`}
+          subtitle={`${metrics.debtCustomerCount ?? 0} khách hàng còn nợ`}
           icon={TrendingUp}
           color="danger"
           onClick={() => onNavigate?.('customers')}
@@ -115,7 +111,7 @@ export default function Dashboard({ onNavigate, onQuickAction }) {
         <StatCard
           title="CÔNG NỢ PHẢI TRẢ"
           value={formatVND(metrics.totalPayables)}
-          subtitle={`${suppliers.filter((s) => Number(s.debt || 0) < 0).length} NCC cần thanh toán`}
+          subtitle={`${metrics.debtSupplierCount ?? 0} NCC cần thanh toán`}
           icon={Building}
           color="warning"
           onClick={() => onNavigate?.('suppliers')}
@@ -328,7 +324,7 @@ export default function Dashboard({ onNavigate, onQuickAction }) {
                   {recentExports.slice(0, 5).map((exp) => (
                     <tr key={exp.id}>
                       <td className="mono" style={{ fontWeight: 600 }}>{exp.voucherNumber}</td>
-                      <td>{exp.customerName || `Khách hàng #${exp.customerId}`}</td>
+                      <td>{exp.partnerName || exp.customerName || (exp.customerId ? `Khách hàng #${exp.customerId}` : 'Đối tác')}</td>
                       <td style={{ textAlign: 'right', fontWeight: 700 }} className="mono">
                         {formatVND(exp.totalSale)}
                       </td>

@@ -1,8 +1,7 @@
 import { productsApi, suppliersApi } from '../api/endpoints';
-import { auditService } from './auditService';
 
 /**
- * Frontend Business Logic & Service for Products & Inventory Management
+ * Frontend API Service & Form Helpers for Products & Inventory Management
  */
 export const productService = {
   /**
@@ -41,59 +40,6 @@ export const productService = {
     return { isValid: true };
   },
 
-  /**
-   * Calculate profit margin & markup
-   */
-  calculateMargin(unitCost, salePrice) {
-    const cost = Number(unitCost || 0);
-    const price = Number(salePrice || 0);
-    const profit = price - cost;
-    const marginPercent = price > 0 ? Math.round((profit / price) * 100) : 0;
-    const markupPercent = cost > 0 ? Math.round((profit / cost) * 100) : 0;
-
-    return {
-      profit,
-      marginPercent,
-      markupPercent,
-      isLoss: profit < 0,
-    };
-  },
-
-  /**
-   * Compute aggregated product & inventory stats
-   */
-  calculateInventorySummary(products = []) {
-    let totalStockAll = 0;
-    let totalValuation = 0;
-    let outOfStockCount = 0;
-    let lowStockCount = 0;
-
-    const warehouseTotals = {};
-
-    products.forEach((p) => {
-      const total = Number(p.totalStock ?? 0);
-      const cost = Number(p.unitCost ?? 0);
-
-      totalStockAll += total;
-      totalValuation += total * cost;
-
-      if (total <= 0) {
-        outOfStockCount += 1;
-      } else if (total < 10) {
-        lowStockCount += 1;
-      }
-    });
-
-    return {
-      totalProducts: products.length,
-      totalStockAll,
-      totalValuation,
-      outOfStockCount,
-      lowStockCount,
-      warehouseTotals,
-    };
-  },
-
   // ================= API Wrappers =================
   async getAll(params) {
     return await productsApi.getAll(params);
@@ -109,15 +55,7 @@ export const productService = {
       const firstError = Object.values(validation.errors)[0];
       throw new Error(firstError);
     }
-    const result = await productsApi.create(data);
-    auditService.logAction({
-      action: 'CREATE',
-      entityName: 'Product',
-      entityId: result?.sku || result?.id || 'Mới',
-      entityDisplayName: result?.name || data.name,
-      details: `Thêm sản phẩm mới: ${result?.name || data.name} (SKU: ${result?.sku || data.sku || 'Tự sinh'})`,
-    });
-    return result;
+    return await productsApi.create(data);
   },
 
   async update(id, data) {
@@ -126,15 +64,7 @@ export const productService = {
       const firstError = Object.values(validation.errors)[0];
       throw new Error(firstError);
     }
-    const result = await productsApi.update(id, data);
-    auditService.logAction({
-      action: 'UPDATE',
-      entityName: 'Product',
-      entityId: result?.sku || data.sku || String(id),
-      entityDisplayName: result?.name || data.name,
-      details: `Cập nhật thông tin sản phẩm: ${result?.name || data.name} (SKU: ${result?.sku || data.sku || id})`,
-    });
-    return result;
+    return await productsApi.update(id, data);
   },
 
   async adjustStock(id, adjustData) {
@@ -142,15 +72,7 @@ export const productService = {
     if (!validation.isValid) {
       throw new Error(validation.message);
     }
-    const result = await productsApi.adjustStock(id, adjustData);
-    auditService.logAction({
-      action: 'ADJUST_STOCK',
-      entityName: 'Product',
-      entityId: String(id),
-      entityDisplayName: `Sản phẩm #${id}`,
-      details: `Điều chỉnh tồn kho (${adjustData.warehouse || 'Kho'}): Lượng đổi ${adjustData.delta > 0 ? '+' : ''}${adjustData.delta}. Lý do: ${adjustData.reason || 'Kiểm kê kho'}`,
-    });
-    return result;
+    return await productsApi.adjustStock(id, adjustData);
   },
 
   async getStockHistory(id, paramsOrMonth) {
@@ -170,12 +92,5 @@ export const productService = {
     return {
       suppliers: Array.isArray(supps) ? supps : [],
     };
-  },
-
-  filterProducts(products = [], { onlyLowStock = false }) {
-    if (!onlyLowStock) return products;
-    return products.filter(
-      (p) => Number(p.totalStock || 0) <= Number(p.reorderPoint || 0) && Number(p.reorderPoint || 0) > 0
-    );
   },
 };

@@ -4,7 +4,6 @@ import {
   Plus,
   Edit2,
   Trash2,
-  Search,
   Filter,
   RefreshCw,
   Boxes,
@@ -20,7 +19,6 @@ import { formatVND, formatNumber } from '../utils/formatters';
 import { useNotification } from '../context/NotificationContext';
 import SearchBar from '../components/common/SearchBar';
 import StatCard from '../components/common/StatCard';
-import Modal from '../components/common/Modal';
 import EmptyState from '../components/common/EmptyState';
 import SearchableSelect from '../components/common/SearchableSelect';
 import SortDropdown from '../components/common/SortDropdown';
@@ -31,7 +29,8 @@ import WarehouseMetricCheckboxes, { loadSavedMetrics, getMetricTimeParams } from
 import { productService, warehouseService } from '../services';
 import useDragScroll from '../hooks/useDragScroll';
 import TableScrollContainer from '../components/common/TableScrollContainer';
-import SubUnitsEditor from '../components/common/SubUnitsEditor';
+import SubUnitsModal from '../components/products/SubUnitsModal';
+import ProductFormModal from '../components/products/ProductFormModal';
 import {
   getProductUnits,
   getBaseUnit,
@@ -1432,353 +1431,54 @@ export default function ProductCatalog() {
         itemLabel="sản phẩm"
       />
 
-      {/* MODAL: Tạo sản phẩm mới */}
-      <Modal
+      <ProductFormModal
         isOpen={isCreateOpen}
         onClose={() => setIsCreateOpen(false)}
+        mode="create"
         title="Thêm Mới Sản Phẩm"
-        size="lg"
-        footer={
-          <>
-            <button type="button" className="btn btn-outline" onClick={() => setIsCreateOpen(false)} disabled={submitting}>
-              Hủy
-            </button>
-            <button type="button" className="btn btn-primary" onClick={handleCreateSubmit} disabled={submitting}>
-              {submitting ? 'Đang lưu...' : 'Thêm sản phẩm'}
-            </button>
-          </>
-        }
-      >
-        <form onSubmit={handleCreateSubmit}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem' }}>
-            <div className="form-group">
-              <label className="form-label">
-                Mã SKU <span className="req">*</span>
-              </label>
-              <input
-                type="text"
-                className="form-input mono"
-                required
-                value={formData.sku}
-                onChange={(e) => setFormData({ ...formData, sku: e.target.value })}
-                placeholder="VD: SP001"
-              />
-            </div>
-            <div className="form-group" style={{ gridColumn: 'span 2' }}>
-              <label className="form-label">
-                Tên Sản Phẩm <span className="req">*</span>
-              </label>
-              <input
-                type="text"
-                className="form-input"
-                required
-                value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                placeholder="VD: Nước giặt cao cấp 3.8kg"
-              />
-            </div>
-            <div className="form-group">
-              <label className="form-label">Danh mục</label>
-              <input
-                type="text"
-                className="form-input"
-                value={formData.category}
-                onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                placeholder="VD: Hóa mỹ phẩm"
-              />
-            </div>
-            <div className="form-group">
-              <label className="form-label">Đơn vị tính</label>
-              <input
-                type="text"
-                className="form-input"
-                value={formData.uom}
-                onChange={(e) => setFormData({ ...formData, uom: e.target.value })}
-                placeholder="VD: Chai, Can, Hộp..."
-              />
-            </div>
-            <div className="form-group">
-              <label className="form-label">Mã vạch</label>
-              <input
-                type="text"
-                className="form-input mono"
-                value={formData.barcode}
-                onChange={(e) => setFormData({ ...formData, barcode: e.target.value })}
-                placeholder="VD: 893500123456"
-              />
-            </div>
-            <div className="form-group">
-              <label className="form-label">Nhà Cung Cấp Mặc Định</label>
-              <SearchableSelect
-                options={[
-                  { value: '', label: '-- Không chọn nhà cung cấp --' },
-                  ...suppliers.map((s) => ({
-                    id: s.id,
-                    value: String(s.id),
-                    label: s.name,
-                    code: s.code,
-                    phone: s.phone || '',
-                    subLabel: s.phone ? `SĐT: ${s.phone}` : '',
-                  })),
-                ]}
-                value={formData.supplierId}
-                onChange={(val) => setFormData({ ...formData, supplierId: val })}
-                placeholder="-- Chọn nhà cung cấp --"
-                searchPlaceholder="Tìm theo tên, mã NCC, SĐT..."
-                searchFields={['label', 'code', 'phone']}
-              />
-            </div>
-          </div>
+        submitLabel="Thêm sản phẩm"
+        formData={formData}
+        setFormData={setFormData}
+        suppliers={suppliers}
+        productUnits={productUnits}
+        setProductUnits={setProductUnits}
+        submitting={submitting}
+        onSubmit={handleCreateSubmit}
+        requireSku={true}
+        supplierValueAsString={true}
+        showReorderPoint={true}
+      />
 
-          <div style={{ height: '1px', backgroundColor: 'var(--border-color)', margin: '1.25rem 0' }} />
-
-          <h4 style={{ fontSize: '0.9375rem', fontWeight: 700, marginBottom: '0.875rem' }}>
-            Thiết Lập Giá Bán
-          </h4>
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '1rem', marginBottom: '1.25rem' }}>
-            <div className="form-group">
-              <label className="form-label">Giá Vốn</label>
-              <input
-                type="number"
-                className="form-input mono"
-                min="0"
-                placeholder="0"
-                value={formData.unitCost ?? ''}
-                onChange={(e) => setFormData({ ...formData, unitCost: e.target.value })}
-              />
-            </div>
-            <div className="form-group">
-              <label className="form-label">Giá Bán Sỉ</label>
-              <input
-                type="number"
-                className="form-input mono"
-                min="0"
-                placeholder="0"
-                value={formData.wholesalePrice ?? ''}
-                onChange={(e) => setFormData({ ...formData, wholesalePrice: e.target.value })}
-              />
-            </div>
-            <div className="form-group">
-              <label className="form-label">Giá Bán Lẻ</label>
-              <input
-                type="number"
-                className="form-input mono"
-                min="0"
-                placeholder="0"
-                value={formData.retailPrice ?? ''}
-                onChange={(e) => setFormData({ ...formData, retailPrice: e.target.value })}
-              />
-            </div>
-            <div className="form-group">
-              <label className="form-label">Định mức tồn tối thiểu</label>
-              <input
-                type="number"
-                className="form-input mono"
-                min="0"
-                placeholder="Cảnh báo khi dưới mức này"
-                value={formData.reorderPoint ?? ''}
-                onChange={(e) => setFormData({ ...formData, reorderPoint: e.target.value })}
-              />
-            </div>
-          </div>
-
-          <div style={{ height: '1px', backgroundColor: 'var(--border-color)', margin: '1.25rem 0' }} />
-
-          <SubUnitsEditor
-            baseUom={formData.uom}
-            onBaseUomChange={(newUom) => setFormData((prev) => ({ ...prev, uom: newUom }))}
-            units={productUnits}
-            onChange={setProductUnits}
-            disabled={submitting}
-          />
-        </form>
-      </Modal>
-
-      {/* MODAL: Sửa sản phẩm */}
-      <Modal
+      <ProductFormModal
         isOpen={isEditOpen}
         onClose={() => setIsEditOpen(false)}
+        mode="edit"
         title={`Chỉnh Sửa Thông Tin: ${selectedProduct?.name || ''}`}
-        size="lg"
-        footer={
-          <>
-            <button type="button" className="btn btn-outline" onClick={() => setIsEditOpen(false)} disabled={submitting}>
-              Hủy
-            </button>
-            <button type="button" className="btn btn-primary" onClick={handleEditSubmit} disabled={submitting}>
-              {submitting ? 'Đang lưu...' : 'Lưu thay đổi'}
-            </button>
-          </>
-        }
-      >
-        <form onSubmit={handleEditSubmit}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem' }}>
-            <div className="form-group">
-              <label className="form-label">
-                Mã SKU <span className="req">*</span>
-              </label>
-              <input
-                type="text"
-                className="form-input mono"
-                required
-                value={formData.sku}
-                onChange={(e) => setFormData({ ...formData, sku: e.target.value })}
-                placeholder="VD: SP001"
-              />
-            </div>
-            <div className="form-group" style={{ gridColumn: 'span 2' }}>
-              <label className="form-label">
-                Tên Sản Phẩm <span className="req">*</span>
-              </label>
-              <input
-                type="text"
-                className="form-input"
-                required
-                value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-              />
-            </div>
-            <div className="form-group">
-              <label className="form-label">Danh mục</label>
-              <input
-                type="text"
-                className="form-input"
-                value={formData.category}
-                onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-              />
-            </div>
-            <div className="form-group">
-              <label className="form-label">Đơn vị tính hiển thị chính</label>
-              <input
-                type="text"
-                className="form-input"
-                value={formData.uom}
-                onChange={(e) => setFormData({ ...formData, uom: e.target.value })}
-              />
-            </div>
-            <div className="form-group">
-              <label className="form-label">Mã vạch</label>
-              <input
-                type="text"
-                className="form-input mono"
-                value={formData.barcode}
-                onChange={(e) => setFormData({ ...formData, barcode: e.target.value })}
-              />
-            </div>
-            <div className="form-group">
-              <label className="form-label">Nhà Cung Cấp Mặc Định</label>
-              <SearchableSelect
-                options={[
-                  { value: '', label: '-- Không chọn nhà cung cấp --' },
-                  ...suppliers.map((s) => ({
-                    id: s.id,
-                    value: String(s.id),
-                    label: s.name,
-                    code: s.code,
-                    phone: s.phone || '',
-                    subLabel: s.phone ? `SĐT: ${s.phone}` : '',
-                  })),
-                ]}
-                value={formData.supplierId}
-                onChange={(val) => setFormData({ ...formData, supplierId: val })}
-                placeholder="-- Không có / Chọn NCC --"
-                searchPlaceholder="Tìm theo tên, mã NCC, SĐT..."
-                searchFields={['label', 'code', 'phone']}
-              />
-            </div>
-          </div>
+        submitLabel="Lưu thay đổi"
+        formData={formData}
+        setFormData={setFormData}
+        suppliers={suppliers}
+        productUnits={productUnits}
+        setProductUnits={setProductUnits}
+        submitting={submitting}
+        onSubmit={handleEditSubmit}
+        requireSku={true}
+        supplierValueAsString={true}
+        showPriceHeadingOnEdit={true}
+        showReorderPoint={true}
+      />
 
-          <div style={{ height: '1px', backgroundColor: 'var(--border-color)', margin: '1.25rem 0' }} />
-
-          <h4 style={{ fontSize: '0.9375rem', fontWeight: 700, marginBottom: '0.875rem' }}>
-            Thiết Lập Giá Bán
-          </h4>
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '1rem', marginBottom: '1.25rem' }}>
-            <div className="form-group">
-              <label className="form-label">Giá Vốn (Theo ĐV bé nhất)</label>
-              <input
-                type="number"
-                className="form-input mono"
-                min="0"
-                placeholder="0"
-                value={formData.unitCost ?? ''}
-                onChange={(e) => setFormData({ ...formData, unitCost: e.target.value })}
-              />
-            </div>
-            <div className="form-group">
-              <label className="form-label">Giá Sỉ (Theo ĐV bé nhất)</label>
-              <input
-                type="number"
-                className="form-input mono"
-                min="0"
-                placeholder="0"
-                value={formData.wholesalePrice ?? ''}
-                onChange={(e) => setFormData({ ...formData, wholesalePrice: e.target.value })}
-              />
-            </div>
-            <div className="form-group">
-              <label className="form-label">Giá Lẻ (Theo ĐV bé nhất)</label>
-              <input
-                type="number"
-                className="form-input mono"
-                min="0"
-                placeholder="0"
-                value={formData.retailPrice ?? ''}
-                onChange={(e) => setFormData({ ...formData, retailPrice: e.target.value })}
-              />
-            </div>
-            <div className="form-group">
-              <label className="form-label">Định mức tồn tối thiểu</label>
-              <input
-                type="number"
-                className="form-input mono"
-                min="0"
-                placeholder="Cảnh báo khi dưới mức này"
-                value={formData.reorderPoint ?? ''}
-                onChange={(e) => setFormData({ ...formData, reorderPoint: e.target.value })}
-              />
-            </div>
-          </div>
-
-          <div style={{ height: '1px', backgroundColor: 'var(--border-color)', margin: '1.25rem 0' }} />
-
-          <SubUnitsEditor
-            baseUom={formData.uom}
-            onBaseUomChange={(newUom) => setFormData((prev) => ({ ...prev, uom: newUom }))}
-            units={productUnits}
-            onChange={setProductUnits}
-            disabled={submitting}
-          />
-        </form>
-      </Modal>
-
-      {/* Modal Quản Lý Đơn Vị Tính Quy Đổi */}
-      <Modal
+      <SubUnitsModal
         isOpen={isSubUnitOpen}
         onClose={() => setIsSubUnitOpen(false)}
-        title={`Đơn Vị Tính & Đơn Vị Hiển Thị Chính: ${selectedProduct?.name || ''}`}
-        size="lg"
-        footer={
-          <>
-            <button className="btn btn-outline" onClick={() => setIsSubUnitOpen(false)} disabled={submitting}>
-              Đóng
-            </button>
-            <button className="btn btn-primary" onClick={handleSaveSubUnits} disabled={submitting}>
-              {submitting ? 'Đang lưu...' : 'Lưu thay đổi'}
-            </button>
-          </>
-        }
-      >
-        <SubUnitsEditor
-          baseUom={formData.uom || selectedProduct?.uom}
-          onBaseUomChange={(newUom) => setFormData((prev) => ({ ...prev, uom: newUom }))}
-          units={productUnits}
-          onChange={setProductUnits}
-          disabled={submitting}
-        />
-      </Modal>
+        selectedProduct={selectedProduct}
+        baseUom={formData.uom || selectedProduct?.uom}
+        onBaseUomChange={(newUom) => setFormData((prev) => ({ ...prev, uom: newUom }))}
+        units={productUnits}
+        onUnitsChange={setProductUnits}
+        submitting={submitting}
+        onSave={handleSaveSubUnits}
+      />
 
       {/* Confirm Delete Modal */}
       <ConfirmModal

@@ -10,9 +10,29 @@ const api = axios.create({
   timeout: 30000,
 });
 
+// Request Interceptor: Attach active username header for backend audit logging
+api.interceptors.request.use((config) => {
+  try {
+    const raw = localStorage.getItem('debt_manager_user');
+    if (raw) {
+      const user = JSON.parse(raw);
+      if (user?.username) {
+        config.headers = config.headers || {};
+        config.headers['X-Username'] = user.username;
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return config;
+});
+
 // Response Interceptor: Unwrap ApiResponse<T>
 api.interceptors.response.use(
   (response) => {
+    if (response.config?.responseType === 'blob' || response.data instanceof Blob) {
+      return response;
+    }
     // If the response payload has format { success, data, message }
     if (response.data && typeof response.data === 'object' && 'success' in response.data) {
       if (!response.data.success) {

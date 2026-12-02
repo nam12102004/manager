@@ -1,5 +1,4 @@
 import { exportsApi, customersApi, suppliersApi, productsApi, ownersApi, employeesApi } from '../api/endpoints';
-import { auditService } from './auditService';
 
 /**
  * Frontend Business Logic & Service for Export Vouchers (Bán hàng, Xuất kho & Ghi nợ)
@@ -47,7 +46,7 @@ export const exportService = {
   /**
    * Validate export voucher before submission
    */
-  validateExport(formData, products = []) {
+  validateExport(formData, _products = []) {
     const errors = {};
     const partnerType = formData.partnerType || 'customer';
 
@@ -132,15 +131,7 @@ export const exportService = {
       throw new Error(firstError);
     }
     const payload = this.formatExportPayload(formData);
-    const result = await exportsApi.create(payload);
-    auditService.logAction({
-      action: 'CREATE',
-      entityName: 'ExportVoucher',
-      entityId: result?.voucherNumber || result?.id || 'Mới',
-      entityDisplayName: `Phiếu xuất #${result?.voucherNumber || result?.id}`,
-      details: `Lập phiếu xuất kho (${payload.partnerType === 'supplier' ? 'NCC' : 'Khách hàng'})${result?.employeeName ? ` (NV: ${result.employeeName})` : ''}, Tổng tiền: ${(result?.totalSale || formData.totalSale || 0).toLocaleString()}₫`,
-    });
-    return result;
+    return await exportsApi.create(payload);
   },
 
   async update(id, formData, products = []) {
@@ -150,39 +141,15 @@ export const exportService = {
       throw new Error(firstError);
     }
     const payload = this.formatExportPayload(formData);
-    const result = await exportsApi.update(id, payload);
-    auditService.logAction({
-      action: 'UPDATE',
-      entityName: 'ExportVoucher',
-      entityId: result?.voucherNumber || String(id),
-      entityDisplayName: `Phiếu xuất #${result?.voucherNumber || id}`,
-      details: `Chỉnh sửa phiếu xuất kho, Tổng tiền mới: ${(result?.totalSale || 0).toLocaleString()}₫`,
-    });
-    return result;
+    return await exportsApi.update(id, payload);
   },
 
   async updateStatus(id, action) {
-    const result = await exportsApi.updateStatus(id, action);
-    auditService.logAction({
-      action: action === 'cancel' ? 'CANCEL' : 'STATUS_CHANGE',
-      entityName: 'ExportVoucher',
-      entityId: String(id),
-      entityDisplayName: `Phiếu xuất #${id}`,
-      details: `${action === 'cancel' ? 'Hủy' : 'Đổi trạng thái'} phiếu xuất #${id}`,
-    });
-    return result;
+    return await exportsApi.updateStatus(id, action);
   },
 
   async delete(id) {
-    const result = await exportsApi.delete(id);
-    auditService.logAction({
-      action: 'DELETE',
-      entityName: 'ExportVoucher',
-      entityId: String(id),
-      entityDisplayName: `Phiếu xuất #${id}`,
-      details: `Xóa vĩnh viễn phiếu xuất #${id}`,
-    });
-    return result;
+    return await exportsApi.delete(id);
   },
 
   async getDependencies() {

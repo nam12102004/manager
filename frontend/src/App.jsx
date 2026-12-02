@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, Suspense, lazy } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { NotificationProvider } from './context/NotificationContext';
@@ -9,20 +9,21 @@ import ExportMatrixModal from './components/common/ExportMatrixModal';
 
 // Pages
 import Login from './pages/Login';
-import Dashboard from './pages/Dashboard';
-import ProductCatalog from './pages/ProductCatalog';
-import Products from './pages/Products';
-import Exports from './pages/Exports';
-import Imports from './pages/Imports';
-import Customers from './pages/Customers';
-import Suppliers from './pages/Suppliers';
-import Employees from './pages/Employees';
-import CashBook from './pages/CashBook';
-import Reports from './pages/Reports';
-import ExcelExport from './pages/ExcelExport';
-import Settings from './pages/Settings';
-import AuditHistory from './pages/AuditHistory';
-import Users from './pages/Users';
+
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const ProductCatalog = lazy(() => import('./pages/ProductCatalog'));
+const Products = lazy(() => import('./pages/Products'));
+const Exports = lazy(() => import('./pages/Exports'));
+const Imports = lazy(() => import('./pages/Imports'));
+const Customers = lazy(() => import('./pages/Customers'));
+const Suppliers = lazy(() => import('./pages/Suppliers'));
+const Employees = lazy(() => import('./pages/Employees'));
+const CashBook = lazy(() => import('./pages/CashBook'));
+const Reports = lazy(() => import('./pages/Reports'));
+const ExcelExport = lazy(() => import('./pages/ExcelExport'));
+const Settings = lazy(() => import('./pages/Settings'));
+const AuditHistory = lazy(() => import('./pages/AuditHistory'));
+const Users = lazy(() => import('./pages/Users'));
 
 const VALID_BASE_TABS = [
   'dashboard',
@@ -226,31 +227,33 @@ function AppContent() {
       pageTitle={meta.title}
       pageSubtitle={meta.subtitle}
     >
-      {activeTab === 'dashboard' && (
-        <Dashboard
-          onNavigate={setActiveTab}
-        />
-      )}
-      {activeTab === 'product-catalog' && (
-        <ProductCatalog />
-      )}
-      {isProductsTab && (
-        <Products
-          initialWarehouse={selectedWarehouse}
-          onWarehouseChange={(whId) => setActiveTab(`products:${whId}`)}
-        />
-      )}
-      {activeTab === 'exports' && <Exports />}
-      {activeTab === 'imports' && <Imports />}
-      {activeTab === 'customers' && <Customers />}
-      {activeTab === 'suppliers' && <Suppliers />}
-      {activeTab === 'employees' && <Employees />}
-      {activeTab === 'cashbook' && <CashBook />}
-      {activeTab === 'reports' && <Reports />}
-      {activeTab === 'excel-export' && <ExcelExport />}
-      {activeTab === 'history' && (isAdmin ? <AuditHistory /> : <Dashboard />)}
-      {activeTab === 'users' && (isAdmin ? <Users /> : <Dashboard />)}
-      {activeTab === 'settings' && <Settings />}
+      <Suspense fallback={<div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)' }}>Đang tải trang...</div>}>
+        {activeTab === 'dashboard' && (
+          <Dashboard
+            onNavigate={setActiveTab}
+          />
+        )}
+        {activeTab === 'product-catalog' && (
+          <ProductCatalog />
+        )}
+        {isProductsTab && (
+          <Products
+            initialWarehouse={selectedWarehouse}
+            onWarehouseChange={(whId) => setActiveTab(`products:${whId}`)}
+          />
+        )}
+        {activeTab === 'exports' && <Exports />}
+        {activeTab === 'imports' && <Imports />}
+        {activeTab === 'customers' && <Customers />}
+        {activeTab === 'suppliers' && <Suppliers />}
+        {activeTab === 'employees' && <Employees />}
+        {activeTab === 'cashbook' && <CashBook />}
+        {activeTab === 'reports' && <Reports />}
+        {activeTab === 'excel-export' && <ExcelExport />}
+        {activeTab === 'history' && (isAdmin ? <AuditHistory /> : <Dashboard />)}
+        {activeTab === 'users' && (isAdmin ? <Users /> : <Dashboard />)}
+        {activeTab === 'settings' && <Settings />}
+      </Suspense>
       <ExportMatrixModal />
       <FloatingExportWidget />
     </Layout>

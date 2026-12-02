@@ -417,7 +417,7 @@ public class DebtManagerDbContext : DbContext
         {
             entity.ToTable("Owners");
             entity.HasKey(e => e.Id);
-            entity.Property(e => e.Info).HasMaxLength(500).IsRequired();
+            entity.Property(e => e.Info).HasColumnType("text").IsRequired();
         });
 
         // 12. AuditLogs
@@ -448,5 +448,18 @@ public class DebtManagerDbContext : DbContext
             entity.Property(e => e.Note).HasMaxLength(500);
             entity.HasIndex(e => e.LoginTime);
         });
+
+        if (Database.ProviderName == "Microsoft.EntityFrameworkCore.Sqlite")
+        {
+            foreach (var entityType in modelBuilder.Model.GetEntityTypes())
+            {
+                var decimalProps = entityType.ClrType.GetProperties()
+                    .Where(p => p.PropertyType == typeof(decimal) || p.PropertyType == typeof(decimal?));
+                foreach (var prop in decimalProps)
+                {
+                    modelBuilder.Entity(entityType.Name).Property(prop.Name).HasConversion<double>();
+                }
+            }
+        }
     }
 }

@@ -1,29 +1,27 @@
-using DebtManager.Domain.Entities;
-
 namespace DebtManager.Application.Interfaces.Repositories;
 
 public interface IUnitOfWork : IDisposable, IAsyncDisposable
 {
-    IRepository<User> Users { get; }
-    IRepository<Customer> Customers { get; }
-    IRepository<CustomerWarehouseDebt> CustomerWarehouseDebts { get; }
-    IRepository<Supplier> Suppliers { get; }
-    IRepository<SupplierWarehouseDebt> SupplierWarehouseDebts { get; }
-    IRepository<Employee> Employees { get; }
-    IRepository<Product> Products { get; }
-    IRepository<ProductUnit> ProductUnits { get; }
-    IRepository<StockHistory> StockHistories { get; }
-    IRepository<CustomerDebtHistory> CustomerDebtHistories { get; }
-    IRepository<SupplierDebtHistory> SupplierDebtHistories { get; }
-    IRepository<ExportVoucher> ExportVouchers { get; }
-    IRepository<ExportVoucherItem> ExportVoucherItems { get; }
-    IRepository<ImportVoucher> ImportVouchers { get; }
-    IRepository<ImportVoucherItem> ImportVoucherItems { get; }
-    IRepository<Receipt> Receipts { get; }
-    IRepository<Payment> Payments { get; }
-    IRepository<Owner> Owners { get; }
-    IRepository<AuditLog> AuditLogs { get; }
-    IRepository<LoginHistory> LoginHistories { get; }
+    IUserRepository Users { get; }
+    ICustomerRepository Customers { get; }
+    ICustomerWarehouseDebtRepository CustomerWarehouseDebts { get; }
+    ISupplierRepository Suppliers { get; }
+    ISupplierWarehouseDebtRepository SupplierWarehouseDebts { get; }
+    IEmployeeRepository Employees { get; }
+    IProductRepository Products { get; }
+    IProductUnitRepository ProductUnits { get; }
+    IStockHistoryRepository StockHistories { get; }
+    ICustomerDebtHistoryRepository CustomerDebtHistories { get; }
+    ISupplierDebtHistoryRepository SupplierDebtHistories { get; }
+    IExportVoucherRepository ExportVouchers { get; }
+    IExportVoucherItemRepository ExportVoucherItems { get; }
+    IImportVoucherRepository ImportVouchers { get; }
+    IImportVoucherItemRepository ImportVoucherItems { get; }
+    IReceiptRepository Receipts { get; }
+    IPaymentRepository Payments { get; }
+    IOwnerRepository Owners { get; }
+    IAuditLogRepository AuditLogs { get; }
+    ILoginHistoryRepository LoginHistories { get; }
 
     IRepository<T> Repository<T>() where T : class;
 

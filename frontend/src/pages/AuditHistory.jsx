@@ -1,7 +1,6 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import StatCard from '../components/common/StatCard';
 import { auditService } from '../services/auditService';
-import { formatDate } from '../utils/formatters';
 import { useNotification } from '../context/NotificationContext';
 
 export default function AuditHistory() {
@@ -35,20 +34,21 @@ export default function AuditHistory() {
   const [selectedLog, setSelectedLog] = useState(null);
 
   // Load Data
-  const loadData = async () => {
+  const loadData = async (overrides = {}) => {
+    const opts = overrides && !overrides.nativeEvent ? overrides : {};
     setLoading(true);
     try {
       const [logs, logins, summary] = await Promise.all([
         auditService.getAuditLogs({
-          q: editSearch,
-          entityName: selectedEntity,
-          action: selectedAction,
-          fromDate,
-          toDate,
+          q: opts.editSearch ?? editSearch,
+          entityName: opts.selectedEntity ?? selectedEntity,
+          action: opts.selectedAction ?? selectedAction,
+          fromDate: opts.fromDate ?? fromDate,
+          toDate: opts.toDate ?? toDate,
         }),
         auditService.getLoginHistory({
-          q: loginSearch,
-          isSuccess: loginStatusFilter,
+          q: opts.loginSearch ?? loginSearch,
+          isSuccess: opts.loginStatusFilter ?? loginStatusFilter,
         }),
         auditService.getSummaryStats(),
       ]);
@@ -88,6 +88,16 @@ export default function AuditHistory() {
         return <span className="badge badge-success">Thêm mới</span>;
       case 'UPDATE':
         return <span className="badge badge-primary">Chỉnh sửa</span>;
+      case 'STATUS_CHANGE':
+        return <span className="badge badge-info">Đổi trạng thái</span>;
+      case 'UPDATE_ROLE':
+        return <span className="badge badge-info">Phân quyền</span>;
+      case 'CREATE_WAREHOUSE':
+        return <span className="badge badge-success">Thêm kho</span>;
+      case 'UPDATE_WAREHOUSE':
+        return <span className="badge badge-primary">Cập nhật kho</span>;
+      case 'DELETE_WAREHOUSE':
+        return <span className="badge badge-danger">Xóa kho</span>;
       case 'ADJUST':
       case 'ADJUST_STOCK':
       case 'ADJUST_DEBT':
@@ -106,19 +116,18 @@ export default function AuditHistory() {
     }
   };
 
-  // Icon for Entity Type
-  const renderEntityIcon = (entityName) => null;
-
   const getEntityLabel = (name) => {
     const map = {
       product: 'Sản phẩm',
       customer: 'Khách hàng',
       supplier: 'Nhà cung cấp',
+      employee: 'Nhân viên',
       exportvoucher: 'Xuất hàng',
       importvoucher: 'Nhập hàng',
       receipt: 'Phiếu thu',
       payment: 'Phiếu chi',
       owner: 'Cài đặt cửa hàng',
+      warehouse: 'Kho hàng',
       user: 'Tài khoản',
     };
     return map[name?.toLowerCase()] || name || 'Đối tượng';
@@ -169,7 +178,7 @@ export default function AuditHistory() {
           </p>
         </div>
         <div className="page-actions">
-          <button className="btn btn-outline" onClick={loadData} disabled={loading}>
+          <button className="btn btn-outline" onClick={() => loadData()} disabled={loading}>
             <span>{loading ? 'Đang tải...' : 'Làm mới'}</span>
           </button>
           <button className="btn btn-primary" onClick={handleExportCsv}>
@@ -292,11 +301,14 @@ export default function AuditHistory() {
               <option value="Product">Sản phẩm & Kho</option>
               <option value="Customer">Khách hàng</option>
               <option value="Supplier">Nhà cung cấp</option>
+              <option value="Employee">Nhân viên</option>
               <option value="ExportVoucher">Phiếu bán hàng</option>
               <option value="ImportVoucher">Phiếu mua hàng</option>
               <option value="Receipt">Phiếu thu tiền</option>
               <option value="Payment">Phiếu chi tiền</option>
               <option value="Owner">Cài đặt hệ thống</option>
+              <option value="Warehouse">Kho hàng</option>
+              <option value="User">Tài khoản</option>
             </select>
 
             {/* Action Filter */}
@@ -309,10 +321,14 @@ export default function AuditHistory() {
               <option value="all">Mọi hành động</option>
               <option value="CREATE">Thêm mới</option>
               <option value="UPDATE">Chỉnh sửa</option>
+              <option value="STATUS_CHANGE">Đổi trạng thái</option>
+              <option value="UPDATE_ROLE">Phân quyền</option>
               <option value="ADJUST_DEBT">Điều chỉnh nợ</option>
               <option value="ADJUST_STOCK">Điều chỉnh kho</option>
               <option value="CANCEL">Hủy phiếu</option>
               <option value="DELETE">Xóa</option>
+              <option value="UPDATE_SETTINGS">Cài đặt</option>
+              <option value="LOGOUT">Đăng xuất</option>
             </select>
 
             {/* Date Range */}
@@ -345,6 +361,13 @@ export default function AuditHistory() {
                   setSelectedAction('all');
                   setFromDate('');
                   setToDate('');
+                  loadData({
+                    editSearch: '',
+                    selectedEntity: 'all',
+                    selectedAction: 'all',
+                    fromDate: '',
+                    toDate: '',
+                  });
                 }}
               >
                 Đặt lại
@@ -491,6 +514,7 @@ export default function AuditHistory() {
                 onClick={() => {
                   setLoginSearch('');
                   setLoginStatusFilter('all');
+                  loadData({ loginSearch: '', loginStatusFilter: 'all' });
                 }}
               >
                 Đặt lại

@@ -22,6 +22,8 @@ public class ExportJobManager : IExportJobManager
 
     private readonly ConcurrentDictionary<string, InternalJobState> _jobs = new();
     private readonly string _tempDirectory;
+    private DateTime _lastCleanupUtc = DateTime.UtcNow;
+    private readonly object _cleanupLock = new();
 
     public ExportJobManager()
     {
@@ -35,6 +37,7 @@ public class ExportJobManager : IExportJobManager
 
     public string CreateJob(string initialMessage)
     {
+        CleanupOldFilesIfDue();
         var jobId = $"exp_{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}_{Guid.NewGuid():N}"[..24];
         var job = new InternalJobState
         {
@@ -121,6 +124,19 @@ public class ExportJobManager : IExportJobManager
 
         var stream = new FileStream(job.FilePath, FileMode.Open, FileAccess.Read, FileShare.Read);
         return (stream, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", job.FileName ?? $"{jobId}.xlsx");
+    }
+
+    private void CleanupOldFilesIfDue()
+    {
+        var now = DateTime.UtcNow;
+        if ((now - _lastCleanupUtc) < TimeSpan.FromMinutes(10)) return;
+
+        lock (_cleanupLock)
+        {
+            if ((DateTime.UtcNow - _lastCleanupUtc) < TimeSpan.FromMinutes(10)) return;
+            _lastCleanupUtc = DateTime.UtcNow;
+        }
+        CleanupOldFiles();
     }
 
     private void CleanupOldFiles()

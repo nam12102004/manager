@@ -229,7 +229,6 @@ export default function ExportMatrixModal() {
 
         // Apply preset config if provided
         if (modalConfig) {
-          if (modalConfig.tab) setActiveTab(modalConfig.tab);
           if (modalConfig.partnerType) setPartnerType(modalConfig.partnerType);
           if (modalConfig.customerId) setSelectedCustomerId(String(modalConfig.customerId));
           if (modalConfig.supplierId) {

@@ -1,9 +1,7 @@
 import { customersApi } from '../api/endpoints';
-import { parseJsonList } from '../utils/formatters';
-import { auditService } from './auditService';
 
 /**
- * Frontend Business Logic & Service for Customer & Debt Management
+ * Frontend API Service & Form Helpers for Customer & Debt Management
  */
 export const customerService = {
   /**
@@ -79,33 +77,6 @@ export const customerService = {
     };
   },
 
-  /**
-   * Compute aggregated customer statistics
-   */
-  calculateCustomerSummary(customers = []) {
-    let totalReceivables = 0;
-    let totalPayables = 0;
-    let debtCustomerCount = 0;
-
-    customers.forEach((c) => {
-      const debt = Number(c.debt || 0);
-
-      if (debt > 0) {
-        totalReceivables += debt;
-        debtCustomerCount += 1;
-      } else if (debt < 0) {
-        totalPayables += Math.abs(debt);
-      }
-    });
-
-    return {
-      totalCustomers: customers.length,
-      totalReceivables,
-      totalPayables,
-      debtCustomerCount,
-    };
-  },
-
   // ================= API Wrappers =================
   async getAll(params) {
     return await customersApi.getAll(params);
@@ -126,15 +97,7 @@ export const customerService = {
       throw new Error(firstError);
     }
     const payload = this.formatCustomerPayload(data);
-    const result = await customersApi.create(payload);
-    auditService.logAction({
-      action: 'CREATE',
-      entityName: 'Customer',
-      entityId: result?.code || result?.id || 'Mới',
-      entityDisplayName: result?.name || data.name,
-      details: `Tạo mới khách hàng: ${result?.name || data.name}`,
-    });
-    return result;
+    return await customersApi.create(payload);
   },
 
   async update(id, data) {
@@ -144,15 +107,7 @@ export const customerService = {
       throw new Error(firstError);
     }
     const payload = this.formatCustomerPayload(data);
-    const result = await customersApi.update(id, payload);
-    auditService.logAction({
-      action: 'UPDATE',
-      entityName: 'Customer',
-      entityId: result?.code || String(id),
-      entityDisplayName: result?.name || data.name,
-      details: `Cập nhật thông tin khách hàng: ${result?.name || data.name}`,
-    });
-    return result;
+    return await customersApi.update(id, payload);
   },
 
   async adjustDebt(id, adjustData) {
@@ -160,15 +115,7 @@ export const customerService = {
     if (!validation.isValid) {
       throw new Error(validation.message);
     }
-    const result = await customersApi.adjustDebt(id, adjustData);
-    auditService.logAction({
-      action: 'ADJUST_DEBT',
-      entityName: 'Customer',
-      entityId: String(id),
-      entityDisplayName: `Khách hàng #${id}`,
-      details: `Điều chỉnh công nợ: ${adjustData.delta > 0 ? '+' : ''}${adjustData.delta?.toLocaleString()}₫. Lý do: ${adjustData.reason}`,
-    });
-    return result;
+    return await customersApi.adjustDebt(id, adjustData);
   },
 
   async getDebtHistory(id, paramsOrMonth) {

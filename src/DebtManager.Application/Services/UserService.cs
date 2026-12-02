@@ -1,37 +1,34 @@
 using System.Security.Cryptography;
 using System.Text;
+using AutoMapper;
 using DebtManager.Application.Common;
 using DebtManager.Application.Common.Exceptions;
 using DebtManager.Application.DTOs.Users;
 using DebtManager.Application.Interfaces;
 using DebtManager.Application.Interfaces.Repositories;
 using DebtManager.Domain.Entities;
-using Microsoft.EntityFrameworkCore;
 
 namespace DebtManager.Application.Services;
 
 public class UserService : IUserService
 {
     private readonly IUnitOfWork _uow;
+    private readonly IMapper _mapper;
+    private readonly IAuditService _auditService;
+    private readonly ICurrentUserService _currentUser;
 
-    public UserService(IUnitOfWork uow)
+    public UserService(IUnitOfWork uow, IMapper mapper, IAuditService auditService, ICurrentUserService currentUser)
     {
         _uow = uow;
+        _mapper = mapper;
+        _auditService = auditService;
+        _currentUser = currentUser;
     }
 
     public async Task<List<UserDto>> GetUsersAsync(CancellationToken ct = default)
     {
-        var users = await _uow.Users.Query()
-            .OrderByDescending(u => u.Id)
-            .ToListAsync(ct);
-
-        return users.Select(u => new UserDto
-        {
-            Id = u.Id,
-            Username = u.Username,
-            Role = u.Role,
-            CreatedAt = u.CreatedAt
-        }).ToList();
+        var users = await _uow.Users.GetAllOrderedDescAsync(ct);
+        return _mapper.Map<List<UserDto>>(users);
     }
 
     public async Task<PagedResult<UserDto>> GetPagedUsersAsync(string? search = null, int page = 1, int pageSize = 15, CancellationToken ct = default)
@@ -39,33 +36,12 @@ public class UserService : IUserService
         page = Math.Max(1, page);
         pageSize = pageSize > 0 ? pageSize : 15;
 
-        var query = _uow.Users.Query().AsQueryable();
-
-        if (!string.IsNullOrWhiteSpace(search))
-        {
-            var s = search.Trim().ToLower();
-            query = query.Where(u => u.Username.ToLower().Contains(s) || u.Role.ToLower().Contains(s));
-        }
-
-        var totalCount = await query.CountAsync(ct);
-
-        var items = await query
-            .OrderByDescending(u => u.Id)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .Select(u => new UserDto
-            {
-                Id = u.Id,
-                Username = u.Username,
-                Role = u.Role,
-                CreatedAt = u.CreatedAt
-            })
-            .ToListAsync(ct);
+        var paged = await _uow.Users.GetPagedAsync(search, page, pageSize, ct);
 
         return new PagedResult<UserDto>
         {
-            Items = items,
-            TotalCount = totalCount,
+            Items = _mapper.Map<List<UserDto>>(paged.Items),
+            TotalCount = paged.TotalCount,
             Page = page,
             PageSize = pageSize
         };
@@ -76,13 +52,7 @@ public class UserService : IUserService
         var user = await _uow.Users.GetByIdAsync(id, ct)
             ?? throw new NotFoundException($"Không tìm thấy tài khoản với ID {id}");
 
-        return new UserDto
-        {
-            Id = user.Id,
-            Username = user.Username,
-            Role = user.Role,
-            CreatedAt = user.CreatedAt
-        };
+        return _mapper.Map<UserDto>(user);
     }
 
     public async Task<UserDto> CreateUserAsync(CreateUserDto dto, CancellationToken ct = default)
@@ -92,16 +62,21 @@ public class UserService : IUserService
             throw new ValidationException("Tên đăng nhập không được để trống");
         }
 
+        if (dto.Username.Trim().Length < 3)
+        {
+            throw new ValidationException("Tên đăng nhập phải có ít nhất 3 ký tự");
+        }
+
         if (string.IsNullOrWhiteSpace(dto.Password) || dto.Password.Length < 6)
         {
             throw new ValidationException("Mật khẩu phải có ít nhất 6 ký tự");
         }
 
-        var username = dto.Username.Trim().ToLower();
-        var exists = await _uow.Users.Query().AnyAsync(u => u.Username.ToLower() == username, ct);
+        var trimmedUsername = dto.Username.Trim();
+        var exists = await _uow.Users.ExistsByUsernameAsync(trimmedUsername, ct);
         if (exists)
         {
-            throw new ValidationException($"Tên đăng nhập '{dto.Username.Trim()}' đã tồn tại trên hệ thống");
+            throw new ValidationException($"Tên đăng nhập '{trimmedUsername}' đã tồn tại trên hệ thống");
         }
 
         var role = string.IsNullOrWhiteSpace(dto.Role) ? "nv" : dto.Role.Trim().ToLower();
@@ -112,7 +87,7 @@ public class UserService : IUserService
 
         var user = new User
         {
-            Username = dto.Username.Trim(),
+            Username = trimmedUsername,
             PasswordHash = HashPassword(dto.Password),
             Role = role,
             CreatedAt = DateTime.UtcNow
@@ -121,13 +96,17 @@ public class UserService : IUserService
         await _uow.Users.AddAsync(user, ct);
         await _uow.SaveChangesAsync(ct);
 
-        return new UserDto
-        {
-            Id = user.Id,
-            Username = user.Username,
-            Role = user.Role,
-            CreatedAt = user.CreatedAt
-        };
+        var roleLabel = role == "admin" ? "Quản trị viên" : "Nhân viên";
+        await _auditService.SafeLogAsync(
+            _currentUser,
+            "CREATE",
+            "User",
+            user.Username,
+            $"Tài khoản: {user.Username} ({roleLabel})",
+            $"Tạo tài khoản {roleLabel} mới: {user.Username}",
+            ct);
+
+        return _mapper.Map<UserDto>(user);
     }
 
     public async Task<bool> ChangePasswordAsync(int id, ChangePasswordDto dto, CancellationToken ct = default)
@@ -143,6 +122,15 @@ public class UserService : IUserService
         user.PasswordHash = HashPassword(dto.NewPassword);
         _uow.Users.Update(user);
         await _uow.SaveChangesAsync(ct);
+
+        await _auditService.SafeLogAsync(
+            _currentUser,
+            "UPDATE",
+            "User",
+            user.Username,
+            $"Tài khoản: {user.Username}",
+            $"Đổi mật khẩu cho tài khoản: {user.Username}",
+            ct);
 
         return true;
     }
@@ -162,6 +150,16 @@ public class UserService : IUserService
         _uow.Users.Update(user);
         await _uow.SaveChangesAsync(ct);
 
+        var roleLabel = role == "admin" ? "Quản trị viên" : "Nhân viên";
+        await _auditService.SafeLogAsync(
+            _currentUser,
+            "UPDATE_ROLE",
+            "User",
+            user.Username,
+            $"Tài khoản: {user.Username}",
+            $"Cập nhật quyền tài khoản {user.Username} thành: {roleLabel}",
+            ct);
+
         return true;
     }
 
@@ -175,8 +173,18 @@ public class UserService : IUserService
             throw new ValidationException("Không thể xóa tài khoản Quản trị viên mặc định (admin)");
         }
 
+        var username = user.Username;
         _uow.Users.Remove(user);
         await _uow.SaveChangesAsync(ct);
+
+        await _auditService.SafeLogAsync(
+            _currentUser,
+            "DELETE",
+            "User",
+            username,
+            $"Tài khoản: {username}",
+            $"Xóa tài khoản người dùng: {username}",
+            ct);
 
         return true;
     }

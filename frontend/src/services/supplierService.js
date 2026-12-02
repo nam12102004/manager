@@ -1,8 +1,7 @@
 import { suppliersApi } from '../api/endpoints';
-import { auditService } from './auditService';
 
 /**
- * Frontend Business Logic & Service for Suppliers & Payable Debt Management
+ * Frontend API Service & Form Helpers for Suppliers & Payable Debt Management
  */
 export const supplierService = {
   /**
@@ -79,32 +78,6 @@ export const supplierService = {
     };
   },
 
-  /**
-   * Compute aggregated supplier statistics
-   */
-  calculateSupplierSummary(suppliers = []) {
-    let totalPayables = 0;
-    let totalReceivables = 0;
-    let debtSupplierCount = 0;
-
-    suppliers.forEach((s) => {
-      const debt = Number(s.debt || 0);
-      if (debt < 0) {
-        totalPayables += Math.abs(debt);
-        debtSupplierCount += 1;
-      } else if (debt > 0) {
-        totalReceivables += debt;
-      }
-    });
-
-    return {
-      totalSuppliers: suppliers.length,
-      totalPayables,
-      totalReceivables,
-      debtSupplierCount,
-    };
-  },
-
   // ================= API Wrappers =================
   async getAll(params) {
     return await suppliersApi.getAll(params);
@@ -125,15 +98,7 @@ export const supplierService = {
       throw new Error(firstError);
     }
     const payload = this.formatSupplierPayload(data);
-    const result = await suppliersApi.create(payload);
-    auditService.logAction({
-      action: 'CREATE',
-      entityName: 'Supplier',
-      entityId: result?.code || result?.id || 'Mới',
-      entityDisplayName: result?.name || data.name,
-      details: `Thêm nhà cung cấp mới: ${result?.name || data.name} (Mã: ${result?.code || 'NCC'})`,
-    });
-    return result;
+    return await suppliersApi.create(payload);
   },
 
   async update(id, data) {
@@ -143,15 +108,7 @@ export const supplierService = {
       throw new Error(firstError);
     }
     const payload = this.formatSupplierPayload(data);
-    const result = await suppliersApi.update(id, payload);
-    auditService.logAction({
-      action: 'UPDATE',
-      entityName: 'Supplier',
-      entityId: result?.code || String(id),
-      entityDisplayName: result?.name || data.name,
-      details: `Cập nhật thông tin nhà cung cấp: ${result?.name || data.name}`,
-    });
-    return result;
+    return await suppliersApi.update(id, payload);
   },
 
   async adjustDebt(id, adjustData) {
@@ -159,15 +116,7 @@ export const supplierService = {
     if (!validation.isValid) {
       throw new Error(validation.message);
     }
-    const result = await suppliersApi.adjustDebt(id, adjustData);
-    auditService.logAction({
-      action: 'ADJUST_DEBT',
-      entityName: 'Supplier',
-      entityId: String(id),
-      entityDisplayName: `Nhà cung cấp #${id}`,
-      details: `Điều chỉnh công nợ NCC: ${adjustData.delta > 0 ? '+' : ''}${adjustData.delta?.toLocaleString()}₫. Lý do: ${adjustData.reason}`,
-    });
-    return result;
+    return await suppliersApi.adjustDebt(id, adjustData);
   },
 
   async getDebtHistory(id, paramsOrMonth) {

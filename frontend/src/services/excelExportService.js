@@ -45,7 +45,7 @@ export const excelExportService = {
       if (disposition && disposition.includes('filename=')) {
         const match = disposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/);
         if (match && match[1]) {
-          filename = match[1].replace(/['"]/g, '');
+          filename = decodeURIComponent(match[1].replace(/['"]/g, ''));
         }
       }
     }

@@ -2,7 +2,6 @@ using DebtManager.Application.DTOs.Exports;
 using DebtManager.Application.Interfaces;
 using DebtManager.Application.Interfaces.Repositories;
 using DebtManager.Application.Services.Exports;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MiniExcelLibs;
 
@@ -15,12 +14,16 @@ public class ExcelExportService : IExcelExportService
     private readonly IUnitOfWork _uow;
     private readonly ReportExportEngine _reportEngine;
 
-    public ExcelExportService(IExportJobManager jobManager, IBackgroundTaskQueue queue, IUnitOfWork uow)
+    public ExcelExportService(
+        IExportJobManager jobManager,
+        IBackgroundTaskQueue queue,
+        IUnitOfWork uow,
+        ReportExportEngine reportEngine)
     {
         _jobManager = jobManager;
         _queue = queue;
         _uow = uow;
-        _reportEngine = new ReportExportEngine(jobManager, queue);
+        _reportEngine = reportEngine;
     }
 
     public string StartReportExport(ExportReportRequestDto request)
@@ -94,7 +97,7 @@ public class ExcelExportService : IExcelExportService
                     {
                         case "products":
                             _jobManager.UpdateProgress(jobId, progress, "Đang xuất danh mục Sản phẩm, Đơn vị tính & Tồn kho...");
-                            var prods = await uow.Products.Query().Include(p => p.Units).AsNoTracking().ToListAsync(ct);
+                            var prods = await uow.Products.GetAllWithUnitsAsync(asNoTracking: true, ct);
                             sheets["1.SanPham"] = prods.Select(p =>
                             {
                                 var mainUnit = !string.IsNullOrWhiteSpace(p.Uom) ? p.Uom.Trim() : "Cái";
@@ -145,7 +148,7 @@ public class ExcelExportService : IExcelExportService
 
                         case "customers":
                             _jobManager.UpdateProgress(jobId, progress, "Đang xuất danh sách Khách hàng & Công nợ theo kho...");
-                            var custs = await uow.Customers.Query().Include(c => c.WarehouseDebts).AsNoTracking().ToListAsync(ct);
+                            var custs = await uow.Customers.GetAllWithDebtsAsync(asNoTracking: true, ct: ct);
                             sheets["2.KhachHang"] = custs.Select(c => new
                             {
                                 MaKH = c.Code,
@@ -164,7 +167,7 @@ public class ExcelExportService : IExcelExportService
 
                         case "suppliers":
                             _jobManager.UpdateProgress(jobId, progress, "Đang xuất danh sách Nhà cung cấp & Công nợ theo kho...");
-                            var supps = await uow.Suppliers.Query().Include(s => s.WarehouseDebts).AsNoTracking().ToListAsync(ct);
+                            var supps = await uow.Suppliers.GetAllWithDebtsAsync(asNoTracking: true, ct: ct);
                             sheets["3.NhaCungCap"] = supps.Select(s => new
                             {
                                 MaNCC = s.Code,
@@ -186,13 +189,7 @@ public class ExcelExportService : IExcelExportService
 
                         case "exports":
                             _jobManager.UpdateProgress(jobId, progress, "Đang xuất lịch sử Phiếu xuất kho & Chi tiết...");
-                            var exps = await uow.ExportVouchers.Query()
-                                .Include(v => v.Customer)
-                                .Include(v => v.Items)
-                                    .ThenInclude(i => i.Product)
-                                .AsNoTracking()
-                                .OrderByDescending(v => v.Date)
-                                .ToListAsync(ct);
+                            var exps = await uow.ExportVouchers.GetAllWithDetailsNoTrackingAsync(ct);
 
                             sheets["4.PhieuXuat"] = exps.Select(e => new
                             {
@@ -228,13 +225,7 @@ public class ExcelExportService : IExcelExportService
 
                         case "imports":
                             _jobManager.UpdateProgress(jobId, progress, "Đang xuất lịch sử Phiếu nhập kho & Chi tiết...");
-                            var imps = await uow.ImportVouchers.Query()
-                                .Include(v => v.Supplier)
-                                .Include(v => v.Items)
-                                    .ThenInclude(i => i.Product)
-                                .AsNoTracking()
-                                .OrderByDescending(v => v.Date)
-                                .ToListAsync(ct);
+                            var imps = await uow.ImportVouchers.GetAllWithDetailsNoTrackingAsync(ct);
 
                             sheets["5.PhieuNhap"] = imps.Select(i => new
                             {
@@ -270,12 +261,7 @@ public class ExcelExportService : IExcelExportService
 
                         case "receipts":
                             _jobManager.UpdateProgress(jobId, progress, "Đang xuất danh sách Phiếu thu...");
-                            var receipts = await uow.Receipts.Query()
-                                .Include(r => r.Customer)
-                                .Include(r => r.Supplier)
-                                .AsNoTracking()
-                                .OrderByDescending(r => r.Date)
-                                .ToListAsync(ct);
+                            var receipts = await uow.Receipts.GetAllWithPartnersNoTrackingAsync(ct);
                             sheets["6.PhieuThu"] = receipts.Select(r => new
                             {
                                 SoPhieuThu = r.ReceiptNumber,
@@ -290,12 +276,7 @@ public class ExcelExportService : IExcelExportService
 
                         case "payments":
                             _jobManager.UpdateProgress(jobId, progress, "Đang xuất danh sách Phiếu chi...");
-                            var payments = await uow.Payments.Query()
-                                .Include(p => p.Supplier)
-                                .Include(p => p.Customer)
-                                .AsNoTracking()
-                                .OrderByDescending(p => p.Date)
-                                .ToListAsync(ct);
+                            var payments = await uow.Payments.GetAllWithPartnersNoTrackingAsync(ct);
                             sheets["7.PhieuChi"] = payments.Select(p => new
                             {
                                 SoPhieuChi = p.PaymentNumber,
@@ -306,6 +287,60 @@ public class ExcelExportService : IExcelExportService
                                 HinhThuc = p.Method,
                                 LyDo = p.Notes,
                                 TrangThai = p.Status
+                            }).ToList();
+                            break;
+
+                        case "stock_history":
+                            _jobManager.UpdateProgress(jobId, progress, "Đang xuất lịch sử Biến động kho...");
+                            var stockHistories = await uow.StockHistories.GetAllWithProductNoTrackingAsync(ct);
+                            sheets["8.LichSuKho"] = stockHistories.Select(s => new
+                            {
+                                ThoiGian = s.ChangeDate.ToString("yyyy-MM-dd HH:mm"),
+                                Kho = s.Warehouse,
+                                MaSKU = s.Product?.Sku ?? "",
+                                TenSanPham = s.Product?.Name ?? "",
+                                Nguon = s.SourceType,
+                                MaChungTu = s.ReferenceId ?? "",
+                                TonTruoc = s.BeforeWarehouseStock,
+                                BienDong = s.Delta,
+                                TonSau = s.AfterWarehouseStock,
+                                LyDo = s.Reason ?? "",
+                                GhiChu = s.Note ?? ""
+                            }).ToList();
+                            break;
+
+                        case "debt_history":
+                            _jobManager.UpdateProgress(jobId, progress, "Đang xuất lịch sử Công nợ KH & NCC...");
+                            var custDebtHistories = await uow.CustomerDebtHistories.GetAllWithCustomerNoTrackingAsync(ct);
+                            sheets["9a.LichSuNoKH"] = custDebtHistories.Select(h => new
+                            {
+                                ThoiGian = h.CreatedAt.ToString("yyyy-MM-dd HH:mm"),
+                                Kho = h.Warehouse,
+                                MaDoiTac = h.Customer?.Code ?? "",
+                                TenDoiTac = h.Customer?.Name ?? "",
+                                Nguon = h.SourceType,
+                                MaChungTu = h.ReferenceId ?? "",
+                                NoTruoc = h.BeforeDebt,
+                                BienDong = h.Delta,
+                                NoSau = h.AfterDebt,
+                                LyDo = h.Reason ?? "",
+                                GhiChu = h.Note ?? ""
+                            }).ToList();
+
+                            var suppDebtHistories = await uow.SupplierDebtHistories.GetAllWithSupplierNoTrackingAsync(ct);
+                            sheets["9b.LichSuNoNCC"] = suppDebtHistories.Select(h => new
+                            {
+                                ThoiGian = h.CreatedAt.ToString("yyyy-MM-dd HH:mm"),
+                                Kho = h.Warehouse,
+                                MaDoiTac = h.Supplier?.Code ?? "",
+                                TenDoiTac = h.Supplier?.Name ?? "",
+                                Nguon = h.SourceType,
+                                MaChungTu = h.ReferenceId ?? "",
+                                NoTruoc = h.BeforeDebt,
+                                BienDong = h.Delta,
+                                NoSau = h.AfterDebt,
+                                LyDo = h.Reason ?? "",
+                                GhiChu = h.Note ?? ""
                             }).ToList();
                             break;
                     }

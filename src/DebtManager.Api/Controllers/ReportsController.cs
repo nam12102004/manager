@@ -36,4 +36,10 @@ public class ReportsController : BaseApiController
         [FromQuery] string? sortBy,
         CancellationToken ct)
         => Success(await _reportService.GetWarehouseSalesAsync(warehouse, month, type, sortBy, ct));
+
+    [HttpGet("dashboard")]
+    public async Task<ActionResult<ApiResponse<DashboardResponseDto>>> GetDashboard(
+        [FromQuery] string? month,
+        CancellationToken ct)
+        => Success(await _reportService.GetDashboardSummaryAsync(month, ct));
 }

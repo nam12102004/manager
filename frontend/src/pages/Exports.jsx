@@ -6,14 +6,10 @@ import {
   XCircle,
   Printer,
   Trash2,
-  Calendar,
-  Search,
   RefreshCw,
-  Building,
   CheckCircle,
   AlertCircle,
   Package,
-  Filter,
   FileSpreadsheet,
   UserCheck,
   Pencil,
@@ -34,6 +30,8 @@ import EntityTransactionLedger from '../components/common/EntityTransactionLedge
 import useDragScroll from '../hooks/useDragScroll';
 import TableScrollContainer from '../components/common/TableScrollContainer';
 import { getProductUnits, getPrimaryDisplayUnit, formatStockDisplay, getStockInUnit } from '../utils/uomHelper';
+import { useVoucherFormItems } from '../hooks/useVoucherFormItems';
+import VoucherItemsEditor from '../components/vouchers/VoucherItemsEditor';
 
 export default function Exports({ initialOpenCreate = false }) {
   const tableContainerRef = useDragScroll();
@@ -233,70 +231,11 @@ export default function Exports({ initialOpenCreate = false }) {
     setIsCreateOpen(true);
   };
 
-  // Add Item Row
-  const handleAddItem = () => {
-    if (products.length === 0) return;
-    const firstP = products[0];
-    const units = getProductUnits(firstP);
-    const defUnit = getPrimaryDisplayUnit(firstP) || units.find((u) => u.isBaseUnit) || units[0];
-    const conv = Number(defUnit?.conversionRate || 1);
-    const initialPrice = conv > 1
-      ? (defUnit?.retailPrice || (firstP?.retailPrice || 0) * conv)
-      : (firstP?.retailPrice || firstP?.salePrice || '');
-
-    setCreateForm((prev) => ({
-      ...prev,
-      items: [
-        ...prev.items,
-        {
-          productId: firstP.id,
-          quantity: '',
-          unitName: defUnit?.unitName || firstP.uom || 'Cái',
-          conversionRate: conv,
-          salePrice: initialPrice || '',
-        },
-      ],
-    }));
-  };
-
-  // Remove Item Row
-  const handleRemoveItem = (index) => {
-    setCreateForm((prev) => ({
-      ...prev,
-      items: prev.items.filter((_, i) => i !== index),
-    }));
-  };
-
-  // Update Item Row
-  const handleUpdateItem = (index, field, value) => {
-    setCreateForm((prev) => {
-      const newItems = [...prev.items];
-      const item = { ...newItems[index] };
-
-      if (field === 'productId') {
-        const prod = products.find((p) => p.id === Number(value));
-        item.productId = Number(value);
-        if (prod) {
-          const units = getProductUnits(prod);
-          const defUnit = getPrimaryDisplayUnit(prod) || units.find((u) => u.isBaseUnit) || units[0];
-          const conv = Number(defUnit?.conversionRate || 1);
-          item.unitName = defUnit?.unitName || prod.uom || 'Cái';
-          item.conversionRate = conv;
-          const price = conv > 1
-            ? (defUnit.retailPrice || (prod.retailPrice || 0) * conv)
-            : (prod.retailPrice || prod.salePrice || 0);
-          item.salePrice = price || '';
-        }
-      } else if (field === 'quantity' || field === 'salePrice') {
-        item[field] = value === '' ? '' : (isNaN(value) ? value : Number(value));
-      } else {
-        item[field] = value;
-      }
-
-      newItems[index] = item;
-      return { ...prev, items: newItems };
-    });
-  };
+  const { addItem: handleAddItem, removeItem: handleRemoveItem, updateItem: handleUpdateItem } = useVoucherFormItems({
+    setForm: setCreateForm,
+    products,
+    priceField: 'salePrice',
+  });
 
   // Financial calculations for creation
   const { subtotal, discountAmount, totalSale, unpaidAmount } = exportService.calculateExportTotals({
@@ -395,67 +334,11 @@ export default function Exports({ initialOpenCreate = false }) {
     }
   };
 
-  const handleAddEditItem = () => {
-    if (products.length === 0) return;
-    const firstP = products[0];
-    const units = getProductUnits(firstP);
-    const defUnit = getPrimaryDisplayUnit(firstP) || units.find((u) => u.isBaseUnit) || units[0];
-    const conv = Number(defUnit?.conversionRate || 1);
-    const initialPrice = conv > 1
-      ? (defUnit?.retailPrice || (firstP?.retailPrice || 0) * conv)
-      : (firstP?.retailPrice || firstP?.salePrice || '');
-
-    setEditForm((prev) => ({
-      ...prev,
-      items: [
-        ...prev.items,
-        {
-          productId: firstP.id,
-          quantity: '',
-          unitName: defUnit?.unitName || firstP.uom || 'Cái',
-          conversionRate: conv,
-          salePrice: initialPrice || '',
-        },
-      ],
-    }));
-  };
-
-  const handleRemoveEditItem = (index) => {
-    setEditForm((prev) => ({
-      ...prev,
-      items: prev.items.filter((_, i) => i !== index),
-    }));
-  };
-
-  const handleUpdateEditItem = (index, field, value) => {
-    setEditForm((prev) => {
-      const newItems = [...prev.items];
-      const item = { ...newItems[index] };
-
-      if (field === 'productId') {
-        const prod = products.find((p) => p.id === Number(value));
-        item.productId = Number(value);
-        if (prod) {
-          const units = getProductUnits(prod);
-          const defUnit = getPrimaryDisplayUnit(prod) || units.find((u) => u.isBaseUnit) || units[0];
-          const conv = Number(defUnit?.conversionRate || 1);
-          item.unitName = defUnit?.unitName || prod.uom || 'Cái';
-          item.conversionRate = conv;
-          const price = conv > 1
-            ? (defUnit.retailPrice || (prod.retailPrice || 0) * conv)
-            : (prod.retailPrice || prod.salePrice || 0);
-          item.salePrice = price || '';
-        }
-      } else if (field === 'quantity' || field === 'salePrice') {
-        item[field] = value === '' ? '' : (isNaN(value) ? value : Number(value));
-      } else {
-        item[field] = value;
-      }
-
-      newItems[index] = item;
-      return { ...prev, items: newItems };
-    });
-  };
+  const { addItem: handleAddEditItem, removeItem: handleRemoveEditItem, updateItem: handleUpdateEditItem } = useVoucherFormItems({
+    setForm: setEditForm,
+    products,
+    priceField: 'salePrice',
+  });
 
   const { subtotal: editSubtotal, discountAmount: editDiscountAmount, totalSale: editTotalSale, unpaidAmount: editUnpaidAmount } = exportService.calculateExportTotals({
     items: editForm.items.map((it) => ({ ...it, quantity: Number(it.quantity || 0), salePrice: Number(it.salePrice || 0) })),
@@ -1042,150 +925,20 @@ export default function Exports({ initialOpenCreate = false }) {
           </div>
 
           {/* Items Section */}
-          <div style={{ marginBottom: '1.5rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
-              <h4 style={{ fontSize: '0.9375rem', fontWeight: 700 }}>Danh Sách Mặt Hàng Xuất</h4>
-              <button type="button" className="btn btn-outline btn-sm" onClick={handleAddItem}>
-                <Plus size={14} />
-                <span>Thêm dòng sản phẩm</span>
-              </button>
-            </div>
-
-            <div className="table-responsive" style={{ overflow: 'visible' }}>
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th style={{ width: '30%' }}>Sản Phẩm</th>
-                    <th style={{ width: '12%' }}>ĐVT Xuất</th>
-                    <th style={{ width: '14%', textAlign: 'center' }}>Tồn Tại Kho</th>
-                    <th style={{ width: '12%', textAlign: 'right' }}>Số Lượng</th>
-                    <th style={{ width: '15%', textAlign: 'right' }}>Đơn Giá Bán</th>
-                    <th style={{ width: '12%', textAlign: 'right' }}>Thành Tiền</th>
-                    <th style={{ width: '5%', textAlign: 'center' }}>Xóa</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {createForm.items.map((item, idx) => {
-                    const prod = products.find((p) => p.id === Number(item.productId));
-                    const currentWhStock = getProductStockForWarehouse(prod, createForm.warehouse);
-
-                    const convRate = Number(item.conversionRate || 1);
-                    const currentUnitStock = getStockInUnit(currentWhStock, convRate);
-                    const lineTotal = Number(item.quantity || 0) * Number(item.salePrice || 0);
-                    const isOutOfStock = currentWhStock < (Number(item.quantity || 0) * convRate);
-
-                    return (
-                      <tr key={idx}>
-                        <td>
-                          <SearchableSelect
-                            options={products.map((p) => {
-                              const whStock = getProductStockForWarehouse(p, createForm.warehouse);
-                              const targetWh = warehouses.find((w) => w.id === createForm.warehouse);
-                              const whLabel = targetWh?.shortName || targetWh?.name || 'kho này';
-                              return {
-                                id: p.id,
-                                value: p.id,
-                                label: p.name,
-                                code: p.sku || p.code,
-                                uom: p.uom || 'ĐVT',
-                                subLabel: `Tồn ${whLabel}: ${formatStockDisplay(whStock, p.units, p.uom)} | Giá bán: ${formatVND(p.retailPrice || p.salePrice || 0)}`,
-                              };
-                            })}
-                            value={item.productId}
-                            onChange={(val) => handleUpdateItem(idx, 'productId', val)}
-                            placeholder="-- Chọn sản phẩm --"
-                            searchPlaceholder="Tìm theo mã SKU, tên SP..."
-                            searchFields={['label', 'code']}
-                          />
-                        </td>
-                        <td>
-                          <select
-                            className="form-select"
-                            value={item.unitName || prod?.uom || 'Cái'}
-                            onChange={(e) => {
-                              const uName = e.target.value;
-                              const uList = getProductUnits(prod);
-                              const targetU = uList.find((u) => u.unitName === uName) || uList[0];
-                              const conv = Number(targetU?.conversionRate || 1);
-                              const price = conv > 1
-                                ? (targetU.retailPrice || (prod?.retailPrice || 0) * conv)
-                                : (prod?.retailPrice || prod?.salePrice || 0);
-                              setCreateForm((prev) => {
-                                const nextItems = [...prev.items];
-                                nextItems[idx] = {
-                                  ...nextItems[idx],
-                                  unitName: targetU?.unitName || uName,
-                                  conversionRate: conv,
-                                  salePrice: price || nextItems[idx].salePrice
-                                };
-                                return { ...prev, items: nextItems };
-                              });
-                            }}
-                          >
-                            {getProductUnits(prod).map((u) => (
-                              <option key={u.unitName} value={u.unitName}>
-                                {u.unitName} {u.conversionRate > 1 ? `(x${u.conversionRate})` : ''}
-                              </option>
-                            ))}
-                          </select>
-                        </td>
-                        <td style={{ textAlign: 'center' }}>
-                          <span className={`badge badge-${isOutOfStock ? 'danger' : 'neutral'} mono`}>
-                            {formatNumber(currentUnitStock)} {item.unitName || prod?.uom || ''}
-                          </span>
-                          {prod && prod.units && prod.units.length > 1 && (
-                            <div style={{ fontSize: '0.6875rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-                              {formatStockDisplay(currentWhStock, prod.units, prod.uom)}
-                            </div>
-                          )}
-                        </td>
-                        <td>
-                          <input
-                            type="number"
-                            min="0.001"
-                            step="any"
-                            className="form-input mono"
-                            style={{ textAlign: 'right' }}
-                            placeholder="0"
-                            value={item.quantity ?? ''}
-                            onChange={(e) => handleUpdateItem(idx, 'quantity', e.target.value)}
-                            required
-                          />
-                        </td>
-                        <td>
-                          <input
-                            type="number"
-                            min="0"
-                            step="any"
-                            className="form-input mono"
-                            style={{ textAlign: 'right' }}
-                            placeholder="0"
-                            value={item.salePrice ?? ''}
-                            onChange={(e) => handleUpdateItem(idx, 'salePrice', e.target.value)}
-                            required
-                          />
-                        </td>
-                        <td style={{ textAlign: 'right', fontWeight: 700 }} className="mono">
-                          {formatVND(lineTotal)}
-                        </td>
-                        <td style={{ textAlign: 'center' }}>
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-icon"
-                            style={{ width: '28px', height: '28px', color: 'var(--danger)' }}
-                            onClick={() => handleRemoveItem(idx)}
-                            disabled={createForm.items.length <= 1}
-                          >
-                            <Trash2 size={15} />
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
+          <VoucherItemsEditor
+            type="export"
+            title="Danh Sách Mặt Hàng Xuất"
+            addButtonLabel="Thêm dòng sản phẩm"
+            items={createForm.items}
+            warehouse={createForm.warehouse}
+            warehouses={warehouses}
+            products={products}
+            highlightOutOfStock={true}
+            onAddItem={handleAddItem}
+            onRemoveItem={handleRemoveItem}
+            onUpdateItem={handleUpdateItem}
+            setForm={setCreateForm}
+          />
 
           {/* Financial Calculation Panel */}
           <div
@@ -1455,149 +1208,20 @@ export default function Exports({ initialOpenCreate = false }) {
           </div>
 
           {/* Items Section */}
-          <div style={{ marginBottom: '1.5rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
-              <h4 style={{ fontSize: '0.9375rem', fontWeight: 700 }}>Danh Sách Hàng Hóa Xuất Kho</h4>
-              <button type="button" className="btn btn-outline btn-sm" onClick={handleAddEditItem}>
-                <Plus size={14} />
-                <span>Thêm dòng hàng</span>
-              </button>
-            </div>
-
-            <div className="table-responsive" style={{ overflow: 'visible' }}>
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th style={{ width: '30%' }}>Sản Phẩm</th>
-                    <th style={{ width: '12%' }}>ĐVT Xuất</th>
-                    <th style={{ width: '14%', textAlign: 'center' }}>Tồn Tại Kho</th>
-                    <th style={{ width: '12%', textAlign: 'right' }}>Số Lượng</th>
-                    <th style={{ width: '15%', textAlign: 'right' }}>Đơn Giá Bán</th>
-                    <th style={{ width: '12%', textAlign: 'right' }}>Thành Tiền</th>
-                    <th style={{ width: '5%', textAlign: 'center' }}>Xóa</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {editForm.items.map((item, idx) => {
-                    const prod = products.find((p) => p.id === Number(item.productId));
-                    const currentWhStock = getProductStockForWarehouse(prod, editForm.warehouse);
-                    const convRate = Number(item.conversionRate || 1);
-                    const currentUnitStock = getStockInUnit(currentWhStock, convRate);
-                    const lineTotal = Number(item.quantity || 0) * Number(item.salePrice || 0);
-
-                    return (
-                      <tr key={idx}>
-                        <td>
-                          {/* Note: NO filter on products for export vouchers as requested */}
-                          <SearchableSelect
-                            options={products.map((p) => {
-                              const whStock = getProductStockForWarehouse(p, editForm.warehouse);
-                              const targetWh = warehouses.find((w) => w.id === editForm.warehouse);
-                              const whLabel = targetWh?.shortName || targetWh?.name || 'kho này';
-                              return {
-                                id: p.id,
-                                value: p.id,
-                                label: p.name,
-                                code: p.sku || p.code,
-                                uom: p.uom || 'ĐVT',
-                                subLabel: `ĐVT: ${p.uom || 'ĐVT'} | Tồn ${whLabel}: ${formatStockDisplay(whStock, p.units, p.uom)} | Giá bán: ${formatVND(p.retailPrice || p.salePrice || 0)}`,
-                              };
-                            })}
-                            value={item.productId}
-                            onChange={(val) => handleUpdateEditItem(idx, 'productId', val)}
-                            placeholder="-- Chọn sản phẩm --"
-                            searchPlaceholder="Tìm theo mã SKU, tên SP..."
-                            searchFields={['label', 'code']}
-                          />
-                        </td>
-                        <td>
-                          <select
-                            className="form-select"
-                            value={item.unitName || prod?.uom || 'Cái'}
-                            onChange={(e) => {
-                              const uName = e.target.value;
-                              const uList = getProductUnits(prod);
-                              const targetU = uList.find((u) => u.unitName === uName) || uList[0];
-                              const conv = Number(targetU?.conversionRate || 1);
-                              const price = conv > 1
-                                ? (targetU?.retailPrice || (prod?.retailPrice || 0) * conv)
-                                : (prod?.retailPrice || prod?.salePrice || 0);
-                              setEditForm((prev) => {
-                                const nextItems = [...prev.items];
-                                nextItems[idx] = {
-                                  ...nextItems[idx],
-                                  unitName: targetU?.unitName || uName,
-                                  conversionRate: conv,
-                                  salePrice: price || nextItems[idx].salePrice,
-                                };
-                                return { ...prev, items: nextItems };
-                              });
-                            }}
-                          >
-                            {getProductUnits(prod).map((u) => (
-                              <option key={u.unitName} value={u.unitName}>
-                                {u.unitName} {u.conversionRate > 1 ? `(x${u.conversionRate})` : ''}
-                              </option>
-                            ))}
-                          </select>
-                        </td>
-                        <td style={{ textAlign: 'center' }}>
-                          <span className="badge badge-neutral mono">
-                            {formatNumber(currentUnitStock)} {item.unitName || prod?.uom || ''}
-                          </span>
-                          {prod && prod.units && prod.units.length > 1 && (
-                            <div style={{ fontSize: '0.6875rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-                              {formatStockDisplay(currentWhStock, prod.units, prod.uom)}
-                            </div>
-                          )}
-                        </td>
-                        <td>
-                          <input
-                            type="number"
-                            min="0.001"
-                            step="any"
-                            className="form-input mono"
-                            style={{ textAlign: 'right' }}
-                            placeholder="0"
-                            value={item.quantity ?? ''}
-                            onChange={(e) => handleUpdateEditItem(idx, 'quantity', e.target.value)}
-                            required
-                          />
-                        </td>
-                        <td>
-                          <input
-                            type="number"
-                            min="0"
-                            step="any"
-                            className="form-input mono"
-                            style={{ textAlign: 'right' }}
-                            placeholder="0"
-                            value={item.salePrice ?? ''}
-                            onChange={(e) => handleUpdateEditItem(idx, 'salePrice', e.target.value)}
-                            required
-                          />
-                        </td>
-                        <td style={{ textAlign: 'right', fontWeight: 700 }} className="mono">
-                          {formatVND(lineTotal)}
-                        </td>
-                        <td style={{ textAlign: 'center' }}>
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-icon"
-                            style={{ width: '28px', height: '28px', color: 'var(--danger)' }}
-                            onClick={() => handleRemoveEditItem(idx)}
-                            disabled={editForm.items.length <= 1}
-                          >
-                            <Trash2 size={15} />
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
+          <VoucherItemsEditor
+            type="export"
+            title="Danh Sách Hàng Hóa Xuất Kho"
+            addButtonLabel="Thêm dòng hàng"
+            items={editForm.items}
+            warehouse={editForm.warehouse}
+            warehouses={warehouses}
+            products={products}
+            showUomPrefixInSubLabel={true}
+            onAddItem={handleAddEditItem}
+            onRemoveItem={handleRemoveEditItem}
+            onUpdateItem={handleUpdateEditItem}
+            setForm={setEditForm}
+          />
 
           {/* Financial Calculation Panel */}
           <div

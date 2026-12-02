@@ -19,6 +19,7 @@ namespace DebtManager.Application.Interfaces;
 public interface IAuthService
 {
     Task<LoginResponseDto> LoginAsync(LoginRequestDto request, CancellationToken ct = default);
+    Task LogoutAsync(CancellationToken ct = default);
 }
 
 public interface IProductService
@@ -115,12 +116,19 @@ public interface IReportService
     Task<StockReportResponseDto> GetStockReportAsync(string? month = null, CancellationToken ct = default);
     Task<DebtReportResponseDto> GetDebtReportAsync(string? month = null, string? warehouse = null, CancellationToken ct = default);
     Task<WarehouseSalesResponseDto> GetWarehouseSalesAsync(string? warehouse = null, string? month = null, string? type = null, string? sortBy = null, CancellationToken ct = default);
+    Task<DashboardResponseDto> GetDashboardSummaryAsync(string? month = null, CancellationToken ct = default);
 }
 
 public interface IOwnerService
 {
     Task<OwnerDto> GetOwnerInfoAsync(CancellationToken ct = default);
     Task<OwnerDto> UpdateOwnerInfoAsync(UpdateOwnerDto dto, CancellationToken ct = default);
+    Task<StoreSettingsDto> GetStoreSettingsAsync(CancellationToken ct = default);
+    Task<StoreSettingsDto> UpdateStoreSettingsAsync(UpdateStoreSettingsDto dto, CancellationToken ct = default);
+    Task<List<WarehouseConfigDto>> GetWarehousesAsync(CancellationToken ct = default);
+    Task<List<WarehouseConfigDto>> AddWarehouseAsync(CreateWarehouseDto dto, CancellationToken ct = default);
+    Task<List<WarehouseConfigDto>> UpdateWarehouseAsync(string id, UpdateWarehouseDto dto, CancellationToken ct = default);
+    Task<List<WarehouseConfigDto>> DeleteWarehouseAsync(string id, CancellationToken ct = default);
 }
 
 public interface IAuditService
@@ -129,8 +137,9 @@ public interface IAuditService
     Task<List<AuditLogDto>> GetAuditLogsAsync(string? entityName = null, string? action = null, string? username = null, string? q = null, DateTime? fromDate = null, DateTime? toDate = null, int limit = 100, CancellationToken ct = default);
     Task<PagedResult<AuditLogDto>> GetPagedAuditLogsAsync(string? entityName = null, string? action = null, string? username = null, string? q = null, DateTime? fromDate = null, DateTime? toDate = null, int page = 1, int pageSize = 15, CancellationToken ct = default);
     Task<LoginHistoryDto> LogLoginAsync(string username, bool isSuccess, string? ipAddress = null, string? userAgent = null, string? device = null, string? note = null, CancellationToken ct = default);
-    Task<List<LoginHistoryDto>> GetLoginHistoriesAsync(string? username = null, bool? isSuccess = null, int limit = 100, CancellationToken ct = default);
+    Task<List<LoginHistoryDto>> GetLoginHistoriesAsync(string? username = null, bool? isSuccess = null, string? q = null, int limit = 100, CancellationToken ct = default);
     Task<PagedResult<LoginHistoryDto>> GetPagedLoginHistoriesAsync(string? username = null, bool? isSuccess = null, string? q = null, int page = 1, int pageSize = 15, CancellationToken ct = default);
+    Task<AuditSummaryDto> GetSummaryStatsAsync(CancellationToken ct = default);
 }
 
 public interface IUserService

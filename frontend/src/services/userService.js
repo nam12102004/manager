@@ -1,5 +1,4 @@
 import { usersApi } from '../api/endpoints';
-import { auditService } from './auditService';
 
 /**
  * Frontend Business Logic & Service for User Account Management & Roles
@@ -51,71 +50,31 @@ export const userService = {
       role: data.role || 'nv',
     };
 
-    const result = await usersApi.create(payload);
-
-    auditService.logAction({
-      action: 'CREATE',
-      entityName: 'User',
-      entityId: result?.username || payload.username,
-      entityDisplayName: `Tài khoản: ${payload.username} (${payload.role === 'admin' ? 'Quản trị viên' : 'Nhân viên'})`,
-      details: `Tạo tài khoản ${payload.role === 'admin' ? 'Quản trị viên' : 'Nhân viên'} mới: ${payload.username}`,
-    });
-
-    return result;
+    return await usersApi.create(payload);
   },
 
   /**
    * Change user password
    */
-  async changePassword(id, username, newPassword) {
+  async changePassword(id, _username, newPassword) {
     if (!newPassword || newPassword.length < 6) {
       throw new Error('Mật khẩu mới phải có ít nhất 6 ký tự');
     }
 
-    const result = await usersApi.changePassword(id, newPassword);
-
-    auditService.logAction({
-      action: 'UPDATE',
-      entityName: 'User',
-      entityId: username || String(id),
-      entityDisplayName: `Tài khoản: ${username || id}`,
-      details: `Đổi mật khẩu cho tài khoản: ${username || id}`,
-    });
-
-    return result;
+    return await usersApi.changePassword(id, newPassword);
   },
 
   /**
    * Update role
    */
-  async updateRole(id, username, role) {
-    const result = await usersApi.updateRole(id, role);
-
-    auditService.logAction({
-      action: 'UPDATE_ROLE',
-      entityName: 'User',
-      entityId: username || String(id),
-      entityDisplayName: `Tài khoản: ${username || id}`,
-      details: `Cập nhật quyền tài khoản ${username || id} thành: ${role === 'admin' ? 'Quản trị viên' : 'Nhân viên'}`,
-    });
-
-    return result;
+  async updateRole(id, _username, role) {
+    return await usersApi.updateRole(id, role);
   },
 
   /**
    * Delete user
    */
-  async delete(id, username) {
-    const result = await usersApi.delete(id);
-
-    auditService.logAction({
-      action: 'DELETE',
-      entityName: 'User',
-      entityId: username || String(id),
-      entityDisplayName: `Tài khoản: ${username || id}`,
-      details: `Xóa tài khoản người dùng: ${username || id}`,
-    });
-
-    return result;
+  async delete(id) {
+    return await usersApi.delete(id);
   },
 };

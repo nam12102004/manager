@@ -20,4 +20,11 @@ public class AuthController : BaseApiController
         [FromBody] LoginRequestDto request,
         CancellationToken ct)
         => Success(await _authService.LoginAsync(request, ct), "Đăng nhập thành công");
+
+    [HttpPost("logout")]
+    public async Task<ActionResult<ApiResponse<bool>>> Logout(CancellationToken ct)
+    {
+        await _authService.LogoutAsync(ct);
+        return Success(true, "Đăng xuất thành công");
+    }
 }

@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import Modal from './Modal';
 import { formatVND, formatDate, numberToWordsVN } from '../../utils/formatters';
 import { generateVoucherHtml, printInNewTab } from '../../utils/printVoucher';

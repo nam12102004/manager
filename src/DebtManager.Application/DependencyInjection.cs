@@ -8,6 +8,8 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddApplicationServices(this IServiceCollection services)
     {
+        services.AddAutoMapper(typeof(DependencyInjection).Assembly);
+
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IProductService, ProductService>();
         services.AddScoped<ICustomerService, CustomerService>();
@@ -25,6 +27,7 @@ public static class DependencyInjection
         // Excel Export and Background Queue Services
         services.AddSingleton<IBackgroundTaskQueue, BackgroundTaskQueue>();
         services.AddSingleton<IExportJobManager, ExportJobManager>();
+        services.AddScoped<Services.Exports.ReportExportEngine>();
         services.AddScoped<IExcelExportService, ExcelExportService>();
 
         return services;

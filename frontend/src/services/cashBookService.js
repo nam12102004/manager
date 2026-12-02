@@ -1,8 +1,7 @@
 import { receiptsApi, paymentsApi, customersApi, suppliersApi, ownersApi } from '../api/endpoints';
-import { auditService } from './auditService';
 
 /**
- * Frontend Business Logic & Service for Cash Book (Thu - Chi & Sổ Quỹ)
+ * Frontend API Service & Form Helpers for Cash Book (Thu - Chi & Sổ Quỹ)
  */
 export const cashBookService = {
   /**
@@ -33,52 +32,6 @@ export const cashBookService = {
     return { isValid: true };
   },
 
-  /**
-   * Compute cash flow statistics: Total Receipts, Total Payments, Net Fund, Breakdown by Method
-   */
-  calculateCashFlowStats(receipts = [], payments = []) {
-    const validPayments = payments.filter((p) => p.status !== 'cancelled');
-
-    const totalReceipts = receipts.reduce((acc, r) => acc + Number(r.amount || 0), 0);
-    const totalPayments = validPayments.reduce((acc, p) => acc + Number(p.amount || 0), 0);
-    const netFund = totalReceipts - totalPayments;
-
-    // Breakdown by payment method
-    const methodBreakdown = {
-      cash: { receipts: 0, payments: 0, net: 0 },
-      bank_transfer: { receipts: 0, payments: 0, net: 0 },
-      card: { receipts: 0, payments: 0, net: 0 },
-    };
-
-    receipts.forEach((r) => {
-      const m = r.method || 'cash';
-      if (methodBreakdown[m]) {
-        methodBreakdown[m].receipts += Number(r.amount || 0);
-      }
-    });
-
-    validPayments.forEach((p) => {
-      const m = p.method || 'cash';
-      if (methodBreakdown[m]) {
-        methodBreakdown[m].payments += Number(p.amount || 0);
-      }
-    });
-
-    Object.keys(methodBreakdown).forEach((k) => {
-      methodBreakdown[k].net = methodBreakdown[k].receipts - methodBreakdown[k].payments;
-    });
-
-    return {
-      totalReceipts,
-      totalPayments,
-      netFund,
-      receiptCount: receipts.length,
-      paymentCount: validPayments.length,
-      cancelledPaymentCount: payments.length - validPayments.length,
-      methodBreakdown,
-    };
-  },
-
   // ================= Receipt API Wrappers =================
   async getReceipts(params) {
     return await receiptsApi.getAll(params);
@@ -104,27 +57,11 @@ export const cashBookService = {
       date: formData.date ? new Date(formData.date).toISOString() : new Date().toISOString(),
     };
 
-    const result = await receiptsApi.create(payload);
-    auditService.logAction({
-      action: 'CREATE',
-      entityName: 'Receipt',
-      entityId: result?.receiptNumber || result?.id || 'Mới',
-      entityDisplayName: `Phiếu thu #${result?.receiptNumber || result?.id}`,
-      details: `Lập phiếu thu tiền: ${Number(formData.amount).toLocaleString()}₫ (Hình thức: ${formData.method === 'bank_transfer' ? 'Chuyển khoản' : 'Tiền mặt'})`,
-    });
-    return result;
+    return await receiptsApi.create(payload);
   },
 
   async deleteReceipt(id) {
-    const result = await receiptsApi.delete(id);
-    auditService.logAction({
-      action: 'DELETE',
-      entityName: 'Receipt',
-      entityId: String(id),
-      entityDisplayName: `Phiếu thu #${id}`,
-      details: `Xóa phiếu thu tiền #${id}`,
-    });
-    return result;
+    return await receiptsApi.delete(id);
   },
 
   // ================= Payment API Wrappers =================
@@ -152,39 +89,15 @@ export const cashBookService = {
       date: formData.date ? new Date(formData.date).toISOString() : new Date().toISOString(),
     };
 
-    const result = await paymentsApi.create(payload);
-    auditService.logAction({
-      action: 'CREATE',
-      entityName: 'Payment',
-      entityId: result?.paymentNumber || result?.id || 'Mới',
-      entityDisplayName: `Phiếu chi #${result?.paymentNumber || result?.id}`,
-      details: `Lập phiếu chi tiền: ${Number(formData.amount).toLocaleString()}₫ (Hình thức: ${formData.method === 'bank_transfer' ? 'Chuyển khoản' : 'Tiền mặt'})`,
-    });
-    return result;
+    return await paymentsApi.create(payload);
   },
 
   async updatePaymentStatus(id, action) {
-    const result = await paymentsApi.updateStatus(id, action);
-    auditService.logAction({
-      action: action === 'cancel' ? 'CANCEL' : 'STATUS_CHANGE',
-      entityName: 'Payment',
-      entityId: String(id),
-      entityDisplayName: `Phiếu chi #${id}`,
-      details: `${action === 'cancel' ? 'Hủy' : 'Đổi trạng thái'} phiếu chi #${id}`,
-    });
-    return result;
+    return await paymentsApi.updateStatus(id, action);
   },
 
   async deletePayment(id) {
-    const result = await paymentsApi.delete(id);
-    auditService.logAction({
-      action: 'DELETE',
-      entityName: 'Payment',
-      entityId: String(id),
-      entityDisplayName: `Phiếu chi #${id}`,
-      details: `Xóa vĩnh viễn phiếu chi #${id}`,
-    });
-    return result;
+    return await paymentsApi.delete(id);
   },
 
   async getDependencies() {

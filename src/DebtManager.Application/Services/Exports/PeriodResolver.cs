@@ -1,7 +1,6 @@
 using System.Globalization;
 using DebtManager.Application.DTOs.Exports;
 using DebtManager.Application.Interfaces.Repositories;
-using Microsoft.EntityFrameworkCore;
 
 namespace DebtManager.Application.Services.Exports;
 
@@ -104,51 +103,26 @@ public static class PeriodResolver
         switch (reportType.ToLowerInvariant())
         {
             case "purchases":
-                earliest = await uow.ImportVouchers.Query()
-                    .Where(v => v.Status != "cancelled")
-                    .OrderBy(v => v.Date)
-                    .Select(v => (DateTime?)v.Date)
-                    .FirstOrDefaultAsync(ct);
+                earliest = await uow.ImportVouchers.GetEarliestActiveDateAsync(ct);
                 break;
 
             case "inout":
-                var eExp = await uow.ExportVouchers.Query()
-                    .Where(v => v.Status != "cancelled")
-                    .OrderBy(v => v.Date)
-                    .Select(v => (DateTime?)v.Date)
-                    .FirstOrDefaultAsync(ct);
-                var eImp = await uow.ImportVouchers.Query()
-                    .Where(v => v.Status != "cancelled")
-                    .OrderBy(v => v.Date)
-                    .Select(v => (DateTime?)v.Date)
-                    .FirstOrDefaultAsync(ct);
+                var eExp = await uow.ExportVouchers.GetEarliestActiveDateAsync(ct);
+                var eImp = await uow.ImportVouchers.GetEarliestActiveDateAsync(ct);
                 if (eExp.HasValue && eImp.HasValue) earliest = eExp < eImp ? eExp : eImp;
                 else earliest = eExp ?? eImp;
                 break;
 
             case "cashflow":
-                var eRec = await uow.Receipts.Query()
-                    .OrderBy(r => r.Date)
-                    .Select(r => (DateTime?)r.Date)
-                    .FirstOrDefaultAsync(ct);
-                var ePay = await uow.Payments.Query()
-                    .Where(p => p.Status != "cancelled")
-                    .OrderBy(p => p.Date)
-                    .Select(p => (DateTime?)p.Date)
-                    .FirstOrDefaultAsync(ct);
+                var eRec = await uow.Receipts.GetEarliestDateAsync(ct);
+                var ePay = await uow.Payments.GetEarliestActiveDateAsync(ct);
                 if (eRec.HasValue && ePay.HasValue) earliest = eRec < ePay ? eRec : ePay;
                 else earliest = eRec ?? ePay;
                 break;
 
             case "debt":
-                var eCustDebt = await uow.CustomerDebtHistories.Query()
-                    .OrderBy(h => h.CreatedAt)
-                    .Select(h => (DateTime?)h.CreatedAt)
-                    .FirstOrDefaultAsync(ct);
-                var eSuppDebt = await uow.SupplierDebtHistories.Query()
-                    .OrderBy(h => h.CreatedAt)
-                    .Select(h => (DateTime?)h.CreatedAt)
-                    .FirstOrDefaultAsync(ct);
+                var eCustDebt = await uow.CustomerDebtHistories.GetEarliestDateAsync(ct);
+                var eSuppDebt = await uow.SupplierDebtHistories.GetEarliestDateAsync(ct);
                 if (eCustDebt.HasValue && eSuppDebt.HasValue) earliest = eCustDebt < eSuppDebt ? eCustDebt : eSuppDebt;
                 else earliest = eCustDebt ?? eSuppDebt;
                 break;
@@ -156,11 +130,7 @@ public static class PeriodResolver
             case "employee_sales":
             case "sales":
             default:
-                earliest = await uow.ExportVouchers.Query()
-                    .Where(v => v.Status != "cancelled")
-                    .OrderBy(v => v.Date)
-                    .Select(v => (DateTime?)v.Date)
-                    .FirstOrDefaultAsync(ct);
+                earliest = await uow.ExportVouchers.GetEarliestActiveDateAsync(ct);
                 break;
         }
 

@@ -8,6 +8,10 @@ export const authApi = {
     const res = await api.post('/auth/login', credentials);
     return res.data; // LoginResponseDto: { token, username, role }
   },
+  logout: async () => {
+    const res = await api.post('/auth/logout');
+    return res.data;
+  },
 };
 
 // ==========================================
@@ -280,6 +284,11 @@ export const reportsApi = {
     const res = await api.get('/reports/warehouse-sales', { params });
     return res.data; // WarehouseSalesResponseDto
   },
+  getDashboard: async (month = '') => {
+    const params = month ? { month } : {};
+    const res = await api.get('/reports/dashboard', { params });
+    return res.data; // DashboardResponseDto
+  },
 };
 
 // ==========================================
@@ -293,6 +302,30 @@ export const ownersApi = {
   update: async (data) => {
     const res = await api.put('/owners', data);
     return res.data; // OwnerDto
+  },
+  getSettings: async () => {
+    const res = await api.get('/owners/settings');
+    return res.data; // StoreSettingsDto
+  },
+  updateSettings: async (data) => {
+    const res = await api.put('/owners/settings', data);
+    return res.data; // StoreSettingsDto
+  },
+  getWarehouses: async () => {
+    const res = await api.get('/owners/warehouses');
+    return res.data; // List<WarehouseConfigDto>
+  },
+  addWarehouse: async (data) => {
+    const res = await api.post('/owners/warehouses', data);
+    return res.data; // List<WarehouseConfigDto>
+  },
+  updateWarehouse: async (id, data) => {
+    const res = await api.put(`/owners/warehouses/${encodeURIComponent(id)}`, data);
+    return res.data; // List<WarehouseConfigDto>
+  },
+  deleteWarehouse: async (id) => {
+    const res = await api.delete(`/owners/warehouses/${encodeURIComponent(id)}`);
+    return res.data; // List<WarehouseConfigDto>
   },
 };
 
@@ -315,6 +348,10 @@ export const auditApi = {
   createLoginHistory: async (data) => {
     const res = await api.post('/audit-logs/login-history', data);
     return res.data; // LoginHistoryDto
+  },
+  getSummary: async () => {
+    const res = await api.get('/audit-logs/summary');
+    return res.data; // AuditSummaryDto
   },
 };
 
